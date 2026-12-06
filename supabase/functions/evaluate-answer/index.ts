@@ -8,7 +8,7 @@ import {
   languageName,
   topicLabel,
 } from '../shared/interview.ts';
-import { JS_SUBTOPIC_KEYS, subtopicLabel } from '../shared/subtopics.ts';
+import { ALL_SUBTOPIC_KEYS, subtopicLabel } from '../shared/subtopics.ts';
 import { chatJson, GeminiError } from '../shared/gemini.ts';
 import { checkRateLimit } from '../shared/ratelimit.ts';
 import { tagBlock } from '../shared/prompt.ts';
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
   const answerText = typeof answer === 'string' ? clampText(answer) : '';
   // Точная тема вопроса теста (если передана) уточняет контекст оценки.
   const themeText =
-    body.data.subtopic && JS_SUBTOPIC_KEYS.includes(body.data.subtopic)
+    body.data.subtopic && ALL_SUBTOPIC_KEYS.includes(body.data.subtopic)
       ? subtopicLabel(body.data.subtopic)
       : topicLabel(topic);
 

@@ -7,7 +7,12 @@ import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { SKILL_LEVELS, SKILL_LEVEL_LABELS, type ProfileSkill, type SkillLevel } from '@/types/profile';
 
-import { useAddSkillMutation, useDeleteSkillMutation, useUpdateSkillMutation } from '../api/profileApi';
+import {
+  useAddSkillMutation,
+  useAddSkillsBatchMutation,
+  useDeleteSkillMutation,
+  useUpdateSkillMutation,
+} from '../api/profileApi';
 import { STARTER_SKILLS } from '../lib/constants';
 
 interface DraftSkill {
@@ -18,6 +23,7 @@ interface DraftSkill {
 export function SkillsEditor({ skills }: { skills: ProfileSkill[] }) {
   const toast = useToast();
   const [addSkill, { isLoading: isAdding }] = useAddSkillMutation();
+  const [addSkillsBatch, { isLoading: isAddingBatch }] = useAddSkillsBatchMutation();
   const [updateSkill] = useUpdateSkillMutation();
   const [deleteSkill, { isLoading: isDeleting }] = useDeleteSkillMutation();
   const [draft, setDraft] = useState<DraftSkill>({ name: '', level: 3 });
@@ -50,11 +56,9 @@ export function SkillsEditor({ skills }: { skills: ProfileSkill[] }) {
 
   const handleAddStarters = async () => {
     try {
-      await Promise.all(
-        missingStarters.map((name) =>
-          addSkill({ name, self_assessed_level: 3, notes: null }).unwrap(),
-        ),
-      );
+      await addSkillsBatch(
+        missingStarters.map((name) => ({ name, self_assessed_level: 3 as const, notes: null })),
+      ).unwrap();
       toast.success('Базовые технологии добавлены');
     } catch {
       toast.error('Не удалось добавить технологии');
@@ -167,7 +171,12 @@ export function SkillsEditor({ skills }: { skills: ProfileSkill[] }) {
       </div>
 
       {missingStarters.length > 0 && (
-        <Button variant="secondary" size="sm" onClick={() => void handleAddStarters()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={isAddingBatch}
+          onClick={() => void handleAddStarters()}
+        >
           Добавить базовые технологии ({missingStarters.length})
         </Button>
       )}

@@ -100,15 +100,26 @@ export function formatSalaryRange(
   return '—';
 }
 
+/** Дата в формате YYYY-MM-DD по локальному часовому поясу (не UTC). */
+export function localDateString(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Локальная дата со сдвигом на deltaDays дней (например, -7 или +7) в формате YYYY-MM-DD. */
+export function offsetLocalDateString(deltaDays: number, base: Date = new Date()): string {
+  const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays);
+  return localDateString(shifted);
+}
+
 /** Дата в формате value для <input type="date"> (YYYY-MM-DD). */
 export function toDateInputValue(iso: string | null | undefined): string {
   if (!iso) return '';
   const date = parseDate(iso);
   if (!date) return '';
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return localDateString(date);
 }
 
 /** Русская плюрализация: pluralize(3, ['вопрос', 'вопроса', 'вопросов']). */

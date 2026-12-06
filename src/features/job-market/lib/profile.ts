@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import type { MarketRegion } from '@/features/ai/api/aiApi';
+import type { Profile, ProfileSkill } from '@/types/profile';
+
 /** Уровень — тот же набор, что в AI-тренажёре. */
 export type MarketLevel = 'junior' | 'junior_plus' | 'middle';
 
@@ -7,6 +10,11 @@ export const MARKET_LEVELS: Array<{ value: MarketLevel; label: string }> = [
   { value: 'junior', label: 'Junior' },
   { value: 'junior_plus', label: 'Junior+' },
   { value: 'middle', label: 'Middle' },
+];
+
+export const MARKET_REGIONS: Array<{ value: MarketRegion; label: string }> = [
+  { value: 'belarus', label: 'Только Беларусь' },
+  { value: 'worldwide', label: 'Все удалённые (Worldwide)' },
 ];
 
 export interface SearchProfile {
@@ -50,6 +58,7 @@ export const searchProfileSchema = z.object({
 });
 
 const STORAGE_KEY = 'job-market:profile';
+const REGION_STORAGE_KEY = 'job-market:region';
 
 /** Профиль поиска живёт в localStorage — не гоняем пользователя по форме заново. */
 export function loadProfile(): SearchProfile {
@@ -69,4 +78,48 @@ export function saveProfile(profile: SearchProfile): void {
   } catch {
     // Приватный режим/переполнение — профиль просто не сохранится.
   }
+}
+
+export function loadRegion(): MarketRegion {
+  try {
+    const raw = localStorage.getItem(REGION_STORAGE_KEY);
+    return raw === 'worldwide' ? 'worldwide' : 'belarus';
+  } catch {
+    return 'belarus';
+  }
+}
+
+export function saveRegion(region: MarketRegion): void {
+  try {
+    localStorage.setItem(REGION_STORAGE_KEY, region);
+  } catch {
+    // Игнорируем ошибку хранилища.
+  }
+}
+
+/** Преобразует данные профиля пользователя из БД в параметры формы поиска вакансий. */
+export function buildSearchProfileFromUser(
+  profile: Profile | null | undefined,
+  skills: ProfileSkill[],
+): Partial<SearchProfile> {
+  const result: Partial<SearchProfile> = {};
+  if (profile?.target_role?.trim()) {
+    result.role = profile.target_role.trim().slice(0, 200);
+  }
+  const rawLevel = profile?.experience_level?.toLowerCase() ?? '';
+  if (rawLevel.includes('middle')) {
+    result.level = 'middle';
+  } else if (rawLevel.includes('junior+') || rawLevel.includes('junior_plus')) {
+    result.level = 'junior_plus';
+  } else if (rawLevel.includes('junior')) {
+    result.level = 'junior';
+  }
+  if (skills.length > 0) {
+    result.skills = [...skills]
+      .sort((a, b) => b.self_assessed_level - a.self_assessed_level)
+      .map((skill) => skill.name.trim())
+      .filter(Boolean)
+      .slice(0, MAX_SKILLS);
+  }
+  return result;
 }

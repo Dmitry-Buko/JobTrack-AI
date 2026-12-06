@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { ListGroup } from '@/components/ui/ListGroup';
 import { Button } from '@/components/ui/Button';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { formatDateTime, localDateString, offsetLocalDateString, pluralize } from '@/lib/utils';
 import {
   DIFFICULTY_LABELS,
   INTERVIEW_MODE_LABELS,
@@ -99,7 +99,7 @@ export function HistoryPage() {
       if (filters.topic !== 'all' && session.topic !== filters.topic) return false;
       if (filters.mode !== 'all' && session.mode !== filters.mode) return false;
       if (filters.dateFrom) {
-        const sessionDate = session.created_at.slice(0, 10);
+        const sessionDate = localDateString(new Date(session.created_at));
         if (sessionDate < filters.dateFrom) return false;
       }
       return true;
@@ -180,10 +180,10 @@ export function HistoryPage() {
               onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))}
             >
               <option value="">Любая дата</option>
-              <option value={new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)}>
+              <option value={offsetLocalDateString(-7)}>
                 Последние 7 дней
               </option>
-              <option value={new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)}>
+              <option value={offsetLocalDateString(-30)}>
                 Последние 30 дней
               </option>
             </Select>

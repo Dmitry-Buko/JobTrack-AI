@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { useGetApplicationsQuery } from '@/features/applications/api/applicationsApi';
-import { useGetSessionsQuery } from '@/features/interview-coach/api/sessionsApi';
-import { getWeakTopics } from '@/features/dashboard/stats';
+import { useAppDispatch } from '@/app/hooks';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
+import { useGetApplicationsQuery } from '@/features/applications/api/applicationsApi';
+import { getWeakTopics } from '@/features/dashboard/stats';
+import { useGetSessionsQuery } from '@/features/interview-coach/api/sessionsApi';
 import { cn } from '@/lib/utils';
 import {
   DIFFICULTY_LABELS,
@@ -21,6 +21,7 @@ import {
   INTERVIEW_TOPICS,
   LANGUAGE_LABELS,
   TOPIC_LABELS,
+  type InterviewTopic,
 } from '@/types/interview';
 
 import { useCreateSessionMutation } from '../api/sessionsApi';
@@ -32,11 +33,15 @@ import {
   type InterviewSetupValues,
   type TestSetupValues,
 } from '../lib/schema';
-import { JS_SUBTOPICS, matchWeakSubtopics, pickRandomSubtopics } from '../lib/subtopics';
+import {
+  matchWeakSubtopics,
+  pickRandomSubtopics,
+  subtopicsForTopic,
+} from '../lib/subtopics';
 import { resetTestSession } from '../testSession/testSessionSlice';
-import { useAppDispatch } from '@/app/hooks';
 
 interface RepeatSetupState {
+  topic?: InterviewTopic;
   subtopics: string[];
   difficulty: TestSetupValues['difficulty'];
   questionCount: number;
@@ -52,17 +57,7 @@ export function InterviewSetupPage() {
   const [createSession, { isLoading }] = useCreateSessionMutation();
   const [serverError, setServerError] = useState<string | null>(null);
 
-  // Слабые темы из отчётов прошлых тренировок — подсвечиваем на чипах.
-  const weakSubtopicKeys = useMemo(
-    () => new Set(matchWeakSubtopics(getWeakTopics(sessions).map((topic) => topic.topic))),
-    [sessions],
-  );
-
   const repeatSetup = (location.state as { repeatSetup?: RepeatSetupState } | null)?.repeatSetup;
-
-  // Текстовый режим — тест по темам JavaScript; подтемы — местный стейт (чипы).
-  const [subtopics, setSubtopics] = useState<string[]>(repeatSetup?.subtopics ?? []);
-
   const preselectedApplicationId = searchParams.get('applicationId') ?? '';
 
   const {
@@ -70,11 +65,11 @@ export function InterviewSetupPage() {
     handleSubmit,
     watch,
     setValue,
-    formState: { errors },
   } = useForm<InterviewSetupValues>({
     resolver: zodResolver(interviewSetupSchema),
     defaultValues: {
       ...DEFAULT_SETUP_VALUES,
+      topic: repeatSetup?.topic ?? DEFAULT_SETUP_VALUES.topic,
       difficulty: repeatSetup?.difficulty ?? DEFAULT_SETUP_VALUES.difficulty,
       questionCount: repeatSetup?.questionCount ?? DEFAULT_SETUP_VALUES.questionCount,
       applicationId: preselectedApplicationId,
@@ -82,15 +77,36 @@ export function InterviewSetupPage() {
   });
 
   const mode = watch('mode');
+  const topic = watch('topic');
   const difficulty = watch('difficulty');
   const questionCount = watch('questionCount');
+
+  const availableSubtopics = useMemo(() => subtopicsForTopic(topic), [topic]);
+  const availableKeys = useMemo(
+    () => new Set(availableSubtopics.map((item) => item.key)),
+    [availableSubtopics],
+  );
+
+  // Слабые темы из отчётов прошлых тренировок в рамках выбранного раздела.
+  const weakSubtopicKeys = useMemo(
+    () => new Set(matchWeakSubtopics(getWeakTopics(sessions).map((item) => item.topic), topic)),
+    [sessions, topic],
+  );
+
+  const [subtopics, setSubtopics] = useState<string[]>(repeatSetup?.subtopics ?? []);
 
   // Предвыбор слабых тем («Повторить слабые темы») — один раз при монтировании.
   useEffect(() => {
     if (repeatSetup?.subtopics?.length) {
+      if (repeatSetup.topic) setValue('topic', repeatSetup.topic);
       setSubtopics(repeatSetup.subtopics);
     }
-  }, [repeatSetup]);
+  }, [repeatSetup, setValue]);
+
+  // При смене раздела оставляем только валидные подтемы этого раздела.
+  useEffect(() => {
+    setSubtopics((current) => current.filter((key) => availableKeys.has(key)));
+  }, [availableKeys]);
 
   const toggleSubtopic = (key: string) => {
     setSubtopics((current) =>
@@ -103,12 +119,15 @@ export function InterviewSetupPage() {
   const onSubmit = async (values: InterviewSetupValues) => {
     setServerError(null);
     if (values.mode === 'text') {
+      const normalizedCount = TEST_QUESTION_COUNTS.includes(
+        questionCount as (typeof TEST_QUESTION_COUNTS)[number],
+      )
+        ? questionCount
+        : TEST_QUESTION_COUNTS[0];
       const testValues = testSetupSchema.safeParse({
         ...values,
         subtopics,
-        questionCount: TEST_QUESTION_COUNTS.includes(questionCount as (typeof TEST_QUESTION_COUNTS)[number])
-          ? questionCount
-          : TEST_QUESTION_COUNTS[0],
+        questionCount: normalizedCount,
       });
       if (!testValues.success) {
         setServerError(testValues.error.errors[0]?.message ?? 'Выберите хотя бы одну тему');
@@ -119,7 +138,7 @@ export function InterviewSetupPage() {
           mode: 'text',
           format: 'test',
           selected_topics: testValues.data.subtopics,
-          topic: 'javascript',
+          topic: testValues.data.topic,
           difficulty: testValues.data.difficulty,
           language: testValues.data.language,
           question_count: testValues.data.questionCount,
@@ -158,7 +177,7 @@ export function InterviewSetupPage() {
         <h1>Тренажёр собеседований</h1>
         <p className="mt-1 text-[15px] text-muted">
           {mode === 'text'
-            ? 'Выберите темы и уровень — вопросы появятся по одному, разбор ждёт в конце.'
+            ? 'Выберите раздел, подтемы и уровень — вопросы появятся по одному, разбор ждёт в конце.'
             : 'Голосовая тренировка с AI-интервьюером.'}
         </p>
       </div>
@@ -179,13 +198,21 @@ export function InterviewSetupPage() {
             />
           </div>
 
+          <Select label="Раздел" {...register('topic')}>
+            {INTERVIEW_TOPICS.map((item) => (
+              <option key={item} value={item}>
+                {TOPIC_LABELS[item]}
+              </option>
+            ))}
+          </Select>
+
           {mode === 'text' ? (
             <>
-              {/* Темы: мультивыбор чипами, минимум одна */}
+              {/* Подтемы выбранного раздела: мультивыбор чипами, минимум одна */}
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[13px] font-medium text-muted">
-                    Темы{' '}
+                    Подтемы{' '}
                     <span className="text-subtle">
                       {subtopics.length > 0
                         ? `· выбрано ${subtopics.length}`
@@ -205,7 +232,7 @@ export function InterviewSetupPage() {
                         variant="ghost"
                         size="sm"
                         icon={<Target className="size-4" strokeWidth={1.75} aria-hidden />}
-                        onClick={() => setSubtopics([...weakSubtopicKeys])}
+                        onClick={() => setSubtopics([...weakSubtopicKeys].slice(0, 15))}
                       >
                         Слабые темы
                       </Button>
@@ -215,14 +242,14 @@ export function InterviewSetupPage() {
                       variant="ghost"
                       size="sm"
                       icon={<Shuffle className="size-4" strokeWidth={1.75} aria-hidden />}
-                      onClick={() => setSubtopics(pickRandomSubtopics())}
+                      onClick={() => setSubtopics(pickRandomSubtopics(undefined, topic))}
                     >
                       Любые темы
                     </Button>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Темы теста">
-                  {JS_SUBTOPICS.map((subtopic) => {
+                <div className="flex max-h-64 flex-wrap gap-2 overflow-y-auto py-0.5" role="group" aria-label="Темы теста">
+                  {availableSubtopics.map((subtopic) => {
                     const active = subtopics.includes(subtopic.key);
                     const weak = weakSubtopicKeys.has(subtopic.key);
                     return (
@@ -256,7 +283,6 @@ export function InterviewSetupPage() {
                 </div>
               </div>
 
-              {/* Уровень */}
               <div>
                 <span className="mb-1.5 block text-[13px] font-medium text-muted">Уровень</span>
                 <SegmentedControl
@@ -270,7 +296,6 @@ export function InterviewSetupPage() {
                 />
               </div>
 
-              {/* Количество вопросов: 5 или 10 */}
               <div>
                 <span className="mb-1.5 block text-[13px] font-medium text-muted">
                   Количество вопросов
@@ -288,29 +313,32 @@ export function InterviewSetupPage() {
             </>
           ) : (
             <>
-              <Select label="Тема" {...register('topic')}>
-                {INTERVIEW_TOPICS.map((topic) => (
-                  <option key={topic} value={topic}>
-                    {TOPIC_LABELS[topic]}
-                  </option>
-                ))}
-              </Select>
+              <div>
+                <span className="mb-1.5 block text-[13px] font-medium text-muted">Уровень</span>
+                <SegmentedControl
+                  aria-label="Уровень сложности"
+                  value={difficulty}
+                  onChange={(next) => setValue('difficulty', next)}
+                  options={INTERVIEW_DIFFICULTIES.map((level) => ({
+                    value: level,
+                    label: DIFFICULTY_LABELS[level],
+                  }))}
+                />
+              </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Select label="Сложность" {...register('difficulty')}>
-                  {INTERVIEW_DIFFICULTIES.map((level) => (
-                    <option key={level} value={level}>
-                      {DIFFICULTY_LABELS[level]}
-                    </option>
-                  ))}
-                </Select>
-                <Select label="Язык общения" {...register('language')}>
-                  {INTERVIEW_LANGUAGES.map((language) => (
-                    <option key={language} value={language}>
-                      {LANGUAGE_LABELS[language]}
-                    </option>
-                  ))}
-                </Select>
+              <div>
+                <span className="mb-1.5 block text-[13px] font-medium text-muted">
+                  Количество вопросов
+                </span>
+                <SegmentedControl
+                  aria-label="Количество вопросов"
+                  value={String(questionCount) as '5' | '10'}
+                  onChange={(next) => setValue('questionCount', Number(next))}
+                  options={TEST_QUESTION_COUNTS.map((count) => ({
+                    value: String(count) as '5' | '10',
+                    label: `${count} вопросов`,
+                  }))}
+                />
               </div>
 
               <p className="flex items-start gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-[13px] leading-relaxed text-muted">
@@ -323,17 +351,13 @@ export function InterviewSetupPage() {
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {mode === 'text' && (
-              <Input
-                label={`Количество вопросов (${TEST_QUESTION_COUNTS[0]}–${TEST_QUESTION_COUNTS[1]})`}
-                type="number"
-                min={TEST_QUESTION_COUNTS[0]}
-                max={TEST_QUESTION_COUNTS[1]}
-                error={errors.questionCount?.message}
-                {...register('questionCount', { valueAsNumber: true })}
-                className="hidden"
-              />
-            )}
+            <Select label="Язык общения" {...register('language')}>
+              {INTERVIEW_LANGUAGES.map((language) => (
+                <option key={language} value={language}>
+                  {LANGUAGE_LABELS[language]}
+                </option>
+              ))}
+            </Select>
             <Select
               label="Вакансия (необязательно)"
               hint="Вопросы учтут требования выбранной вакансии"

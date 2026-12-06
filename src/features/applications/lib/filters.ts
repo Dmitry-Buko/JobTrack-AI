@@ -1,3 +1,4 @@
+import { localDateString, offsetLocalDateString } from '@/lib/utils';
 import type {
   Application,
   ApplicationPriority,
@@ -41,8 +42,8 @@ export function filterApplications(
   filters: ApplicationFilters,
 ): Application[] {
   const search = filters.search.trim().toLowerCase();
-  const today = todayString();
-  const inWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+  const today = localDateString();
+  const inWeek = offsetLocalDateString(7);
 
   return applications.filter((application) => {
     if (filters.status !== 'all' && application.status !== filters.status) return false;
@@ -60,10 +61,6 @@ export function filterApplications(
     }
     return true;
   });
-}
-
-function todayString(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 export function sortApplications(

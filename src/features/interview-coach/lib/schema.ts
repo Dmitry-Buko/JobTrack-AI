@@ -7,7 +7,7 @@ import {
   INTERVIEW_TOPICS,
 } from '@/types/interview';
 
-import { JS_SUBTOPIC_KEYS } from './subtopics';
+import { ALL_SUBTOPIC_KEYS } from './subtopics';
 
 /** Максимум вопросов в тренировке (сервер дополнительно ограничивает своим env). */
 export const MAX_QUESTIONS = 10;
@@ -47,9 +47,9 @@ export const DEFAULT_SETUP_VALUES: InterviewSetupValues = {
  */
 export const testSetupSchema = interviewSetupSchema.extend({
   subtopics: z
-    .array(z.enum(JS_SUBTOPIC_KEYS))
+    .array(z.enum(ALL_SUBTOPIC_KEYS))
     .min(1, 'Выберите хотя бы одну тему')
-    .max(JS_SUBTOPIC_KEYS.length, 'Слишком много тем')
+    .max(30, 'Слишком много тем (максимум 30)')
     .refine(
       (subtopics) => new Set(subtopics).size === subtopics.length,
       'Темы не должны повторяться',

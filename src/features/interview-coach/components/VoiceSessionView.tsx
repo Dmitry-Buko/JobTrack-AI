@@ -8,6 +8,7 @@ import {
 } from '../api/sessionsApi';
 import { useGenerateReportMutation } from '@/features/ai/api/aiApi';
 import { useGetApplicationsQuery } from '@/features/applications/api/applicationsApi';
+import { useGetSkillsQuery } from '@/features/profile/api/profileApi';
 import { assembleReport } from '@/features/ai/lib/report';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -110,6 +111,7 @@ export function VoiceSessionView({
 }) {
   const toast = useToast();
   const { data: applications = [] } = useGetApplicationsQuery();
+  const { data: skills = [] } = useGetSkillsQuery();
   const [addMessages] = useAddMessagesMutation();
   const [generateReport] = useGenerateReportMutation();
   const [finishSession] = useFinishSessionMutation();
@@ -128,6 +130,7 @@ export function VoiceSessionView({
     application: application
       ? { company: application.company, position: application.position, description: application.description }
       : null,
+    skills: skills.map((skill) => ({ name: skill.name, level: skill.self_assessed_level })),
   });
 
   const isActive = realtime.status !== 'idle' || realtime.transcript.length > 0;

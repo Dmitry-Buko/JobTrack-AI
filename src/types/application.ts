@@ -115,6 +115,7 @@ export interface Application {
   applied_at: string | null;
   next_action_at: string | null;
   notes: string | null;
+  cover_letter?: string | null;
   created_at: string;
   updated_at: string;
 }

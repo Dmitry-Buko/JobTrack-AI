@@ -1,16 +1,32 @@
-import { ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ExternalLink, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { formatDateTime } from '@/lib/utils';
-import { cn, safeExternalUrl } from '@/lib/utils';
+import { useToast } from '@/components/ui/Toast';
+import {
+  useCreateApplicationMutation,
+  useGetApplicationsQuery,
+} from '@/features/applications/api/applicationsApi';
 import type { MarketVacancy } from '@/features/ai/lib/schemas';
+import { cn, formatDateTime, safeExternalUrl } from '@/lib/utils';
+import type { WorkFormat } from '@/types/application';
 
-import { MatchRing } from './MatchRing';
 import { SOURCE_META, sourceLabel } from '../lib/source';
+import { MatchRing } from './MatchRing';
 
-/** Детальный разбор вакансии: процент, совпадения/пробелы, пояснение AI и описание. */
+function inferWorkFormat(vacancy: MarketVacancy): WorkFormat | null {
+  if (vacancy.source === 'remoteok' || vacancy.source === 'wwr') return 'remote';
+  const text = `${vacancy.location} ${vacancy.description}`.toLowerCase();
+  if (/гибрид|hybrid/.test(text)) return 'hybrid';
+  if (/удал[её]н|remote/.test(text)) return 'remote';
+  if (/офис|office/.test(text)) return 'office';
+  return null;
+}
+
+/** Детальный разбор вакансии: процент, совпадения/пробелы, сохранение в трекер и описание. */
 export function VacancyDetailModal({
   vacancy,
   open,
@@ -20,14 +36,54 @@ export function VacancyDetailModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const toast = useToast();
   const [expanded, setExpanded] = useState(false);
+  const { data: applications = [] } = useGetApplicationsQuery();
+  const [createApplication, { isLoading: isSaving }] = useCreateApplicationMutation();
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [vacancy?.id]);
 
   if (!vacancy) return null;
   const SourceIcon = SOURCE_META[vacancy.source].icon;
   const position = vacancy.position || 'Позиция уточняется в посте';
+  const company = vacancy.company || 'Компания из источника';
   const match = vacancy.match;
-  // url приходит из внешних источников: в href уходит только http(s).
+  // url приходит из внешних источников: в href и в БД уходит только http(s).
   const externalUrl = safeExternalUrl(vacancy.url);
+
+  const existingApplication = applications.find(
+    (app) =>
+      (externalUrl && app.url === externalUrl) ||
+      (Boolean(vacancy.company) &&
+        Boolean(vacancy.position) &&
+        app.company.toLowerCase() === vacancy.company.toLowerCase() &&
+        app.position.toLowerCase() === vacancy.position.toLowerCase()),
+  );
+
+  const handleSaveToApplications = async () => {
+    try {
+      await createApplication({
+        company: company.slice(0, 120),
+        position: position.slice(0, 120),
+        url: externalUrl ?? null,
+        description: vacancy.description ? vacancy.description.slice(0, 10000) : null,
+        location: vacancy.location ? vacancy.location.slice(0, 120) : null,
+        work_format: inferWorkFormat(vacancy),
+        salary_min: null,
+        salary_max: null,
+        status: 'saved',
+        priority: 'medium',
+        applied_at: null,
+        next_action_at: null,
+        notes: vacancy.salary ? `Указанная зарплата: ${vacancy.salary}` : null,
+      }).unwrap();
+      toast.success('Вакансия добавлена в ваш трекер');
+    } catch {
+      toast.error('Не удалось сохранить вакансию. Попробуйте ещё раз.');
+    }
+  };
 
   return (
     <Modal open={open} onClose={onClose} title={position} size="md">
@@ -111,11 +167,30 @@ export function VacancyDetailModal({
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-accent px-4 text-[15px] font-semibold text-accent-contrast transition duration-200 ease-[var(--ease-ios)] hover:bg-accent-hover active:scale-[0.97] active:brightness-95"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-surface-muted px-4 text-[15px] font-medium text-text transition duration-200 ease-[var(--ease-ios)] hover:bg-black/[0.08] active:scale-[0.97] dark:hover:bg-white/[0.12]"
           >
             <ExternalLink className="size-4" strokeWidth={1.75} aria-hidden />
             Открыть источник
           </a>
+        )}
+        {existingApplication ? (
+          <Link to={`/applications/${existingApplication.id}`} onClick={onClose}>
+            <Button
+              variant="secondary"
+              className="w-full sm:w-auto"
+              icon={<Check className="size-4 text-success-strong" strokeWidth={2} aria-hidden />}
+            >
+              Открыть в моих вакансиях
+            </Button>
+          </Link>
+        ) : (
+          <Button
+            onClick={() => void handleSaveToApplications()}
+            loading={isSaving}
+            icon={<Plus className="size-4" strokeWidth={1.75} aria-hidden />}
+          >
+            Сохранить в мои вакансии
+          </Button>
         )}
       </div>
     </Modal>

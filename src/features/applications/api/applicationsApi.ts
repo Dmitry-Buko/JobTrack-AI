@@ -69,6 +69,30 @@ export const applicationsApi = createApi({
         if (error) return { error: { message: error.message } };
         return { data: data as Application };
       },
+      onQueryStarted: async ({ id, changes }, { dispatch, queryFulfilled }) => {
+        const now = new Date().toISOString();
+        const patchList = dispatch(
+          applicationsApi.util.updateQueryData('getApplications', undefined, (draft) => {
+            const target = draft.find((item) => item.id === id);
+            if (target) {
+              Object.assign(target, changes, { updated_at: now });
+            }
+          }),
+        );
+        const patchDetail = dispatch(
+          applicationsApi.util.updateQueryData('getApplication', id, (draft) => {
+            if (draft) {
+              Object.assign(draft, changes, { updated_at: now });
+            }
+          }),
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patchList.undo();
+          patchDetail.undo();
+        }
+      },
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Application', id },
         'ApplicationList',

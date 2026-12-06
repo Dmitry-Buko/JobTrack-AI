@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { PageLoader } from '@/components/ui/PageLoader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { getErrorMessage } from '@/lib/errors';
@@ -67,8 +66,6 @@ export function ProfilePage() {
           {isSkillsLoading ? <Skeleton className="h-40" /> : <SkillsEditor skills={skills} />}
         </CardContent>
       </Card>
-
-      {isLoading && <PageLoader label="Загружаем профиль…" />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { localDateString, offsetLocalDateString } from '@/lib/utils';
 import type { Application } from '@/types/application';
 import type { InterviewSession } from '@/types/interview';
 
@@ -28,8 +29,8 @@ function application(overrides: Partial<Application>): Application {
   };
 }
 
-const today = new Date().toISOString().slice(0, 10);
-const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+const today = localDateString();
+const tomorrow = offsetLocalDateString(1);
 
 describe('computeDashboardStats', () => {
   it('считает вакансии, отклики, собеседования и офферы', () => {

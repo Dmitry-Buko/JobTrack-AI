@@ -20,6 +20,15 @@ import { parseRemoteOkJson } from './remoteok.ts';
 import { parseTelegramHtml } from './telegram.ts';
 import { parseWwrRss } from './wwr.ts';
 
+const telegramChannelSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^@/, ''))
+  .refine(
+    (value) => /^[a-zA-Z0-9_]{4,32}$/.test(value),
+    'Некорректное имя Telegram-канала',
+  );
+
 const bodySchema = z.object({
   profile: z.object({
     role: clampedString(200, { min: 2 }),
@@ -27,8 +36,10 @@ const bodySchema = z.object({
     level: z.enum(['junior', 'junior_plus', 'middle']).default('junior'),
     locations: z.array(clampedString(60)).max(10).default([]),
   }),
+  /** Гео-режим: только Беларусь (по умолчанию) или все удалённые вакансии. */
+  region: z.enum(['belarus', 'worldwide']).default('belarus'),
   /** Telegram-каналы; по умолчанию — из секрета TG_CHANNELS (или devby). */
-  channels: z.array(z.string().max(50)).max(5).optional(),
+  channels: z.array(telegramChannelSchema).max(5).optional(),
   sources: z.array(z.enum(['telegram', 'remoteok', 'wwr'])).max(3).optional(),
   limit: z.number().int().min(5).max(40).default(20),
 });
@@ -52,12 +63,13 @@ interface CachedPayload {
 const cache = new Map<string, { expires: number; payload: CachedPayload }>();
 
 function cacheKey(data: z.infer<typeof bodySchema>): string {
-  const { profile, channels, sources, limit } = data;
+  const { profile, region, channels, sources, limit } = data;
   return JSON.stringify({
     role: profile.role.toLowerCase(),
     skills: [...profile.skills].sort(),
     level: profile.level,
     locations: [...profile.locations].map((l) => l.toLowerCase()).sort(),
+    region,
     channels: [...(channels ?? [])].sort(),
     sources: [...(sources ?? [])].sort(),
     limit,
@@ -76,7 +88,7 @@ function telegramChannels(requested?: string[]): string[] {
   const fromEnv = (Deno.env.get('TG_CHANNELS') ?? 'devby,vacancy_it_ulbitv')
     .split(',')
     .map((name) => name.trim().replace(/^@/, ''))
-    .filter(Boolean);
+    .filter((name) => /^[a-zA-Z0-9_]{4,32}$/.test(name));
   return fromEnv;
 }
 
@@ -127,6 +139,14 @@ Deno.serve(async (req) => {
   const body = await parseBody(req, bodySchema);
   if ('error' in body) return body.error;
 
+  // Попадание в кэш не вызывает внешние источники и Gemini — квоту пользователя не тратим.
+  const key = cacheKey(body.data);
+  const cached = cache.get(key);
+  if (cached && cached.expires > Date.now()) {
+    return jsonOk({ ...cached.payload, meta: { ...cached.payload.meta, cached: true } });
+  }
+  if (cache.size > 40) cache.clear();
+
   const rate = await checkRateLimit(auth.supabase, 'market-search');
   if (rate === 'limited') {
     return jsonError(429, 'Достигнут лимит поисков за час. Немного подождите и повторите.');
@@ -135,14 +155,7 @@ Deno.serve(async (req) => {
     return jsonError(503, 'Не удалось проверить лимит запросов. Попробуйте позже.');
   }
 
-  const key = cacheKey(body.data);
-  const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) {
-    return jsonOk({ ...cached.payload, meta: { ...cached.payload.meta, cached: true } });
-  }
-  if (cache.size > 40) cache.clear();
-
-  const { profile, sources, limit } = body.data;
+  const { profile, region, sources, limit } = body.data;
   const activeSources = sources && sources.length > 0 ? sources : ['telegram', 'remoteok', 'wwr'];
   const channels = telegramChannels(body.data.channels);
 
@@ -168,8 +181,8 @@ Deno.serve(async (req) => {
     }
   });
 
-  // Поиск ограничен Республикой Беларусь: worldwide-remote и другие страны отсекаются.
-  const unique = dedupeVacancies(all).filter(isBelarusVacancy);
+  const deduped = dedupeVacancies(all);
+  const unique = region === 'belarus' ? deduped.filter(isBelarusVacancy) : deduped;
   if (unique.length === 0) {
     return jsonOk({
       vacancies: [],

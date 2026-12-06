@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { JS_SUBTOPICS, matchWeakSubtopics, pickRandomSubtopics } from './subtopics';
+import {
+  ALL_SUBTOPIC_KEYS,
+  JS_SUBTOPICS,
+  REACT_SUBTOPICS,
+  TS_SUBTOPICS,
+  matchWeakSubtopics,
+  pickRandomSubtopics,
+  subtopicsForTopic,
+} from './subtopics';
 
 describe('matchWeakSubtopics', () => {
   it('сопоставляет свободный текст отчётов с ключами тем', () => {
@@ -27,12 +35,31 @@ describe('matchWeakSubtopics', () => {
 });
 
 describe('pickRandomSubtopics', () => {
-  it('выбирает 5 уникальных тем без повторов', () => {
+  it('выбирает 5 уникальных тем без повторов по умолчанию (JS)', () => {
     const picked = pickRandomSubtopics();
     expect(picked).toHaveLength(5);
     expect(new Set(picked).size).toBe(5);
     for (const key of picked) {
       expect(JS_SUBTOPICS.some((subtopic) => subtopic.key === key)).toBe(true);
     }
+  });
+
+  it('выбирает темы только из выбранного раздела (React / TypeScript)', () => {
+    const reactPicked = pickRandomSubtopics(4, 'react');
+    expect(reactPicked).toHaveLength(4);
+    for (const key of reactPicked) {
+      expect(REACT_SUBTOPICS.some((subtopic) => subtopic.key === key)).toBe(true);
+    }
+
+    const tsPicked = pickRandomSubtopics(4, 'typescript');
+    expect(tsPicked).toHaveLength(4);
+    for (const key of tsPicked) {
+      expect(TS_SUBTOPICS.some((subtopic) => subtopic.key === key)).toBe(true);
+    }
+  });
+
+  it('поддерживает все разделы без дублей ключей', () => {
+    expect(new Set(ALL_SUBTOPIC_KEYS).size).toBe(ALL_SUBTOPIC_KEYS.length);
+    expect(subtopicsForTopic('mixed').length).toBe(ALL_SUBTOPIC_KEYS.length);
   });
 });

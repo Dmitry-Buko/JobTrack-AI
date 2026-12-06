@@ -7,7 +7,6 @@ import { useGetSessionQuery } from '../api/sessionsApi';
 import { SessionReportView } from '../components/SessionReportView';
 import { TestResultsView } from '../components/TestResultsView';
 import { TestSessionView } from '../components/TestSessionView';
-import { TextSessionView } from '../components/TextSessionView';
 import { VoiceSessionView } from '../components/VoiceSessionView';
 
 export function InterviewSessionPage() {
@@ -30,9 +29,9 @@ export function InterviewSessionPage() {
     );
   }
 
-  // Завершённые тесты — экран результатов с разбором по вопросам.
+  // Завершённые сессии: текстовые — экран результатов с разбором по вопросам, голосовые — отчёт диалога.
   if (session.status !== 'active') {
-    return session.format === 'test' ? (
+    return session.mode === 'text' ? (
       <TestResultsView session={session} />
     ) : (
       <SessionReportView session={session} />
@@ -43,10 +42,5 @@ export function InterviewSessionPage() {
     return <VoiceSessionView session={session} onFinished={() => void refetch()} />;
   }
 
-  // Старые текстовые сессии (format = null) открываются в прежнем диалоговом виде.
-  return session.format === 'test' ? (
-    <TestSessionView session={session} onFinished={() => void refetch()} />
-  ) : (
-    <TextSessionView session={session} onFinished={() => void refetch()} />
-  );
+  return <TestSessionView session={session} onFinished={() => void refetch()} />;
 }

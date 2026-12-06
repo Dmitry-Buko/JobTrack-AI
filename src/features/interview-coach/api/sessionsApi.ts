@@ -81,6 +81,27 @@ export const sessionsApi = createApi({
       ],
     }),
 
+    /** Дозапись уточнённого отчёта (например, overall_score после фоновой оценки всех ответов). */
+    updateSessionReport: builder.mutation<
+      InterviewSession,
+      { id: string; report: SessionReport }
+    >({
+      queryFn: async ({ id, report }) => {
+        const { data, error } = await supabase
+          .from('interview_sessions')
+          .update({ report })
+          .eq('id', id)
+          .select()
+          .single();
+        if (error) return { error: { message: error.message } };
+        return { data: data as InterviewSession };
+      },
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Session', id },
+        'SessionList',
+      ],
+    }),
+
     getMessages: builder.query<InterviewMessage[], string>({
       queryFn: async (sessionId) => {
         const { data, error } = await supabase
@@ -147,6 +168,7 @@ export const {
   useGetSessionQuery,
   useCreateSessionMutation,
   useFinishSessionMutation,
+  useUpdateSessionReportMutation,
   useGetMessagesQuery,
   useAddMessagesMutation,
   useUpdateMessageMutation,

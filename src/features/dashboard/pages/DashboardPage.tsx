@@ -36,18 +36,18 @@ import {
 
 /** Компактная сводка воронки: одна строка из четырёх шагов. */
 function FunnelSummary({
-  saved,
+  total,
   applied,
   interviews,
   offers,
 }: {
-  saved: number;
+  total: number;
   applied: number;
   interviews: number;
   offers: number;
 }) {
   const steps = [
-    { label: 'Сохранено', value: saved, icon: Bookmark, tone: 'text-neutral' },
+    { label: 'Всего вакансий', value: total, icon: Bookmark, tone: 'text-neutral' },
     { label: 'Отклики', value: applied, icon: Send, tone: 'text-accent' },
     { label: 'Собеседования', value: interviews, icon: MessagesSquare, tone: 'text-indigo' },
     { label: 'Офферы', value: offers, icon: Handshake, tone: 'text-success' },
@@ -185,7 +185,7 @@ export function DashboardPage() {
 
         <div className="mt-6 border-t border-separator pt-5">
           <FunnelSummary
-            saved={stats.totalApplications}
+            total={stats.totalApplications}
             applied={stats.appliedCount}
             interviews={stats.upcomingInterviews}
             offers={stats.offersCount}

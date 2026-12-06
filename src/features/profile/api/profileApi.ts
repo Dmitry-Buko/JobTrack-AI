@@ -73,6 +73,23 @@ export const profileApi = createApi({
       invalidatesTags: ['SkillList'],
     }),
 
+    addSkillsBatch: builder.mutation<ProfileSkill[], ProfileSkillInsert[]>({
+      queryFn: async (inputs) => {
+        if (inputs.length === 0) return { data: [] };
+        const { data: userData } = await supabase.auth.getUser();
+        if (!userData.user) return { error: { message: 'Требуется вход в аккаунт' } };
+
+        const rows = inputs.map((item) => ({ ...item, user_id: userData.user!.id }));
+        const { data, error } = await supabase
+          .from('profile_skills')
+          .insert(rows)
+          .select();
+        if (error) return { error: { message: error.message } };
+        return { data: (data ?? []) as ProfileSkill[] };
+      },
+      invalidatesTags: ['SkillList'],
+    }),
+
     updateSkill: builder.mutation<void, { id: string; changes: Partial<ProfileSkillInsert> }>({
       queryFn: async ({ id, changes }) => {
         const { error } = await supabase.from('profile_skills').update(changes).eq('id', id);
@@ -98,6 +115,7 @@ export const {
   useUpdateProfileMutation,
   useGetSkillsQuery,
   useAddSkillMutation,
+  useAddSkillsBatchMutation,
   useUpdateSkillMutation,
   useDeleteSkillMutation,
 } = profileApi;

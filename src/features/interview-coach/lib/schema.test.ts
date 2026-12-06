@@ -6,7 +6,7 @@ import {
   interviewSetupSchema,
   testSetupSchema,
 } from './schema';
-import { JS_SUBTOPIC_KEYS } from './subtopics';
+import { ALL_SUBTOPIC_KEYS, JS_SUBTOPIC_KEYS } from './subtopics';
 
 describe('interviewSetupSchema', () => {
   it('принимает значения по умолчанию', () => {
@@ -83,7 +83,17 @@ describe('testSetupSchema — выбор тем для теста', () => {
     ).toBe(true);
   });
 
+  it('принимает подтемы других разделов (React, TypeScript, Networking)', () => {
+    const result = testSetupSchema.safeParse({
+      ...base,
+      topic: 'react',
+      subtopics: ['react_effect_lifecycle', 'ts_generics', 'net_cors_preflight'],
+    });
+    expect(result.success).toBe(true);
+  });
+
   it('ключи тем уникальны в конфиге', () => {
     expect(new Set(JS_SUBTOPIC_KEYS).size).toBe(JS_SUBTOPIC_KEYS.length);
+    expect(new Set(ALL_SUBTOPIC_KEYS).size).toBe(ALL_SUBTOPIC_KEYS.length);
   });
 });

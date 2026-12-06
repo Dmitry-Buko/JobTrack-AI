@@ -9,6 +9,11 @@ export interface ApplicationContext {
   description: string | null;
 }
 
+export interface SkillContext {
+  name: string;
+  level: number;
+}
+
 /** Ключи проверяются компилятором против INTERVIEW_TOPICS (schemas.ts). */
 export const TOPIC_LABELS: Record<InterviewTopic, string> = {
   javascript: 'JavaScript',
@@ -58,6 +63,22 @@ export function applicationBlock(application: ApplicationContext | null): string
   return (
     `\n\nКонтекст вакансии (используй только эти данные, не выдумывай требований):\n` +
     tagBlock('application', body)
+  );
+}
+
+/**
+ * Профиль навыков кандидата (самооценка 1–5) для персонализации вопросов.
+ * Не заменяет выбранную тему и уровень, а помогает точнее проверять слабые и ключевые места.
+ */
+export function profileSkillsBlock(skills: SkillContext[] | null | undefined): string {
+  if (!skills || skills.length === 0) return '';
+  const body = skills
+    .slice(0, 30)
+    .map((skill) => `${skill.name} (самооценка: ${skill.level}/5)`)
+    .join('\n');
+  return (
+    `\n\nПрофиль навыков кандидата (самооценка, учитывай для акцентов в рамках выбранной темы):\n` +
+    tagBlock('profile', body)
   );
 }
 

@@ -8,9 +8,10 @@ import {
   difficultyExpectations,
   INTERVIEWER_SYSTEM,
   languageName,
+  profileSkillsBlock,
   topicLabel,
 } from '../shared/interview.ts';
-import { JS_SUBTOPIC_KEYS, subtopicLabel } from '../shared/subtopics.ts';
+import { ALL_SUBTOPIC_KEYS, subtopicLabel } from '../shared/subtopics.ts';
 import { topicEnum } from '../shared/schemas.ts';
 import { z } from 'zod';
 
@@ -27,7 +28,11 @@ const bodySchema = z.object({
     })
     .nullable(),
   // Подтемы теста: только ключи allowlist, без свободного текста.
-  subtopics: z.array(z.enum(JS_SUBTOPIC_KEYS as [string, ...string[]])).min(1).max(20).nullable().optional(),
+  subtopics: z.array(z.enum(ALL_SUBTOPIC_KEYS as [string, ...string[]])).min(1).max(30).nullable().optional(),
+  skills: z
+    .array(z.object({ name: z.string().max(120), level: z.number().int().min(1).max(5) }))
+    .max(50)
+    .optional(),
 });
 
 const responseSchema = z.object({
@@ -90,6 +95,7 @@ Deno.serve(async (req) => {
       ? '- распредели вопросы по разным темам примерно поровну, не концентрируй всё на одной.\n'
       : '') +
     `Верни JSON вида {"questions": [{"question": "...", "subtopic": "ключ или null"}]} ровно с ${questionCount} вопросами.` +
+    profileSkillsBlock(body.data.skills) +
     applicationBlock(application ? { ...application, description: clampText(application.description ?? '') || null } : null);
 
   try {
@@ -104,7 +110,7 @@ Deno.serve(async (req) => {
       // Страховка от «выдуманных» подтем: неизвестный ключ — null, а не текст в данных.
       questions = questions.map((item) => ({
         question: item.question,
-        subtopic: item.subtopic != null && JS_SUBTOPIC_KEYS.includes(item.subtopic)
+        subtopic: item.subtopic != null && ALL_SUBTOPIC_KEYS.includes(item.subtopic)
           ? item.subtopic
           : null,
       }));

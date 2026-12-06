@@ -224,6 +224,10 @@ export function useRealtimeSession(args: RealtimeSessionArgs) {
     try {
       // 1. Краткосрочный токен от серверной функции (постоянный ключ остаётся в секретах).
       const sessionInfo = await createSession(args).unwrap();
+      if (stoppingRef.current) {
+        releaseResources();
+        return;
+      }
 
       // 2. Микрофон — строго после действия пользователя.
       let stream: MediaStream;
@@ -242,6 +246,10 @@ export function useRealtimeSession(args: RealtimeSessionArgs) {
         throw new Error('Не удалось получить доступ к микрофону.');
       }
       streamRef.current = stream;
+      if (stoppingRef.current) {
+        releaseResources();
+        return;
+      }
 
       // 3. Захват микрофона: AudioContext 16 кГц + AudioWorklet → PCM16 → base64.
       const inputCtx = new AudioContext({ sampleRate: INPUT_SAMPLE_RATE });
@@ -251,6 +259,10 @@ export function useRealtimeSession(args: RealtimeSessionArgs) {
       );
       workletUrlRef.current = workletUrl;
       await inputCtx.audioWorklet.addModule(workletUrl);
+      if (stoppingRef.current) {
+        releaseResources();
+        return;
+      }
 
       // 4. Контекст воспроизведения ответов модели (PCM16, 24 кГц).
       const playbackCtx = new AudioContext({ sampleRate: OUTPUT_SAMPLE_RATE });
@@ -261,11 +273,15 @@ export function useRealtimeSession(args: RealtimeSessionArgs) {
 
       // 5. WebSocket-сессия Live API с ephemeral-токеном вместо постоянного ключа.
       // SDK тяжёлый (~440 кБ), поэтому грузится динамически — только при старте голоса.
-      // Ephemeral-токены работают только в v1alpha (требование @google/genai).
+      // Сервер выпускает ephemeral-токен через v1beta/auth_tokens — используем ту же версию API.
       const { GoogleGenAI, Modality } = await import('@google/genai');
+      if (stoppingRef.current) {
+        releaseResources();
+        return;
+      }
       const ai = new GoogleGenAI({
         apiKey: sessionInfo.token,
-        httpOptions: { apiVersion: 'v1alpha' },
+        httpOptions: { apiVersion: 'v1beta' },
       });
       const session = await ai.live.connect({
         model: sessionInfo.model,
@@ -296,6 +312,10 @@ export function useRealtimeSession(args: RealtimeSessionArgs) {
         },
       });
       sessionRef.current = session;
+      if (stoppingRef.current) {
+        releaseResources();
+        return;
+      }
 
       // 6. Оборудуем конвейер отправки аудио после успешного подключения.
       const source = inputCtx.createMediaStreamSource(stream);

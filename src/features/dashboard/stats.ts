@@ -1,3 +1,4 @@
+import { localDateString } from '@/lib/utils';
 import type { Application } from '@/types/application';
 import type { InterviewSession } from '@/types/interview';
 
@@ -8,15 +9,17 @@ export interface DashboardStats {
   offersCount: number;
 }
 
-/** Все метрики считаются по реальным данным пользователя. */
+/** Все метрики считаются по реальным данным пользователя (по локальной дате). */
 export function computeDashboardStats(applications: Application[]): DashboardStats {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString();
 
   return {
     totalApplications: applications.length,
     appliedCount: applications.filter((item) => item.applied_at !== null).length,
     upcomingInterviews: applications.filter(
-      (item) => item.status === 'interview' && (item.next_action_at ?? '') >= today,
+      (item) =>
+        item.status === 'interview' &&
+        (item.next_action_at === null || item.next_action_at >= today),
     ).length,
     offersCount: applications.filter((item) => item.status === 'offer').length,
   };
@@ -29,7 +32,7 @@ export interface UpcomingEvent {
 
 /** Ближайшие события: будущие даты следующих действий, по возрастанию. */
 export function getUpcomingEvents(applications: Application[], limit = 5): UpcomingEvent[] {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString();
   return applications
     .filter((item) => item.next_action_at && item.next_action_at >= today)
     .sort((a, b) => (a.next_action_at ?? '').localeCompare(b.next_action_at ?? ''))

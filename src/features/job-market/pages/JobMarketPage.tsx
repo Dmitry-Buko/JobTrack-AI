@@ -1,14 +1,16 @@
-import { Compass, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Compass, Search, UserCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { useToast } from '@/components/ui/Toast';
+import { useSearchMarketMutation, type MarketRegion } from '@/features/ai/api/aiApi';
+import type { MarketSearchResponse, MarketVacancy } from '@/features/ai/lib/schemas';
+import { useGetProfileQuery, useGetSkillsQuery } from '@/features/profile/api/profileApi';
 import { cn } from '@/lib/utils';
-import { useSearchMarketMutation } from '@/features/ai/api/aiApi';
-import type { MarketVacancy, MarketSearchResponse } from '@/features/ai/lib/schemas';
 
 import { TagInput } from '../components/TagInput';
 import { VacancyCard } from '../components/VacancyCard';
@@ -16,8 +18,12 @@ import { VacancyDetailModal } from '../components/VacancyDetailModal';
 import {
   DEFAULT_PROFILE,
   MARKET_LEVELS,
+  MARKET_REGIONS,
+  buildSearchProfileFromUser,
   loadProfile,
+  loadRegion,
   saveProfile,
+  saveRegion,
   searchProfileSchema,
   type MarketLevel,
   type SearchProfile,
@@ -34,20 +40,53 @@ function ResultsSkeleton() {
 }
 
 export function JobMarketPage() {
+  const toast = useToast();
   const [searchMarket, { isLoading }] = useSearchMarketMutation();
+  const { data: userProfile } = useGetProfileQuery();
+  const { data: userSkills = [] } = useGetSkillsQuery();
+
   const [profile, setProfile] = useState<SearchProfile>(DEFAULT_PROFILE);
+  const [region, setRegion] = useState<MarketRegion>('belarus');
   const [roleError, setRoleError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [results, setResults] = useState<MarketSearchResponse | null>(null);
   const [selected, setSelected] = useState<MarketVacancy | null>(null);
+  const autoFilledRef = useRef(false);
 
-  // Сохранённый профиль подтягивается один раз при монтировании.
+  // Сохранённый профиль и регион подтягиваются один раз при монтировании.
   useEffect(() => {
     setProfile(loadProfile());
+    setRegion(loadRegion());
   }, []);
+
+  // Если форма поиска ещё пустая, автоматически подставляем данные из профиля пользователя.
+  useEffect(() => {
+    if (autoFilledRef.current) return;
+    const saved = loadProfile();
+    if (saved.role.trim() || saved.skills.length > 0) {
+      autoFilledRef.current = true;
+      return;
+    }
+    const derived = buildSearchProfileFromUser(userProfile, userSkills);
+    if (derived.role || (derived.skills && derived.skills.length > 0)) {
+      autoFilledRef.current = true;
+      setProfile((current) => ({ ...current, ...derived }));
+    }
+  }, [userProfile, userSkills]);
 
   const updateProfile = (changes: Partial<SearchProfile>) =>
     setProfile((current) => ({ ...current, ...changes }));
+
+  const handleFillFromProfile = () => {
+    const derived = buildSearchProfileFromUser(userProfile, userSkills);
+    setProfile((current) => ({ ...current, ...derived }));
+    toast.success('Данные подставлены из вашего профиля');
+  };
+
+  const handleRegionChange = (next: MarketRegion) => {
+    setRegion(next);
+    saveRegion(next);
+  };
 
   const handleSearch = async () => {
     setRoleError(null);
@@ -58,8 +97,9 @@ export function JobMarketPage() {
       return;
     }
     saveProfile(parsed.data);
+    saveRegion(region);
     try {
-      const response = await searchMarket({ profile: parsed.data }).unwrap();
+      const response = await searchMarket({ profile: parsed.data, region }).unwrap();
       setResults(response);
     } catch (error) {
       console.error('[job-market] Поиск не удался:', error);
@@ -71,16 +111,29 @@ export function JobMarketPage() {
     }
   };
 
+  const hasProfileData = Boolean(userProfile?.target_role?.trim() || userSkills.length > 0);
   const hasResults = (results?.vacancies.length ?? 0) > 0;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1>Поиск вакансий</h1>
-        <p className="mt-1 text-[15px] text-muted">
-          Только Республика Беларусь: Telegram, RemoteOK и WWR — AI сопоставит
-          каждую вакансию с вашим профилем
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1>Поиск вакансий</h1>
+          <p className="mt-1 text-[15px] text-muted">
+            Telegram, RemoteOK и WeWorkRemotely — AI сопоставит каждую вакансию с вашим профилем
+            и позволит сохранить подходящие в трекер
+          </p>
+        </div>
+        {hasProfileData && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleFillFromProfile}
+            icon={<UserCheck className="size-4" strokeWidth={1.75} aria-hidden />}
+          >
+            Заполнить из профиля
+          </Button>
+        )}
       </div>
 
       <Card className="p-5">
@@ -102,12 +155,12 @@ export function JobMarketPage() {
           />
           <TagInput
             label="Локации"
-            placeholder="Минск, Гомель, удалённо"
+            placeholder={region === 'belarus' ? 'Минск, Гомель, удалённо' : 'Remote, Europe, Минск'}
             tags={profile.locations}
             onChange={(locations) => updateProfile({ locations })}
             max={10}
           />
-          <div className="lg:col-span-2">
+          <div>
             <p className="mb-1.5 text-[13px] font-medium text-muted">Уровень</p>
             <SegmentedControl
               options={MARKET_LEVELS}
@@ -117,8 +170,18 @@ export function JobMarketPage() {
               size="lg"
             />
           </div>
+          <div>
+            <p className="mb-1.5 text-[13px] font-medium text-muted">География</p>
+            <SegmentedControl
+              options={MARKET_REGIONS}
+              value={region}
+              onChange={handleRegionChange}
+              aria-label="География поиска"
+              size="lg"
+            />
+          </div>
         </div>
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button
             onClick={() => void handleSearch()}
             loading={isLoading}
@@ -162,7 +225,11 @@ export function JobMarketPage() {
         <EmptyState
           icon={<Compass className="size-6" aria-hidden />}
           title="Ничего не нашлось"
-          description="Поиск идёт только по Беларуси — попробуйте изменить роль или добавить навыки."
+          description={
+            region === 'belarus'
+              ? 'По Беларуси вакансий не нашлось — попробуйте переключить географию на «Все удалённые (Worldwide)» или изменить роль.'
+              : 'Попробуйте изменить роль или уточнить список навыков.'
+          }
         />
       ) : null}
 

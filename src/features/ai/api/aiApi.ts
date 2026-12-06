@@ -45,6 +45,8 @@ export interface QuestionGenerationArgs {
   application: ApplicationContext | null;
   /** Подтемы теста (ключи allowlist). Отсутствует — сессия без выбора тем. */
   subtopics?: string[] | null;
+  /** Профиль навыков кандидата (самооценка) для персонализации вопросов. */
+  skills?: Array<{ name: string; level: number }>;
 }
 
 export interface GeneratedQuestion {
@@ -95,6 +97,7 @@ export interface RealtimeSessionArgs {
   language: InterviewLanguage;
   questionCount: number;
   application: ApplicationContext | null;
+  skills?: Array<{ name: string; level: number }>;
 }
 
 export interface RealtimeSessionInfo {
@@ -122,8 +125,11 @@ export interface MarketProfile {
   locations: string[];
 }
 
+export type MarketRegion = 'belarus' | 'worldwide';
+
 export interface MarketSearchArgs {
   profile: MarketProfile;
+  region?: MarketRegion;
   limit?: number;
 }
 

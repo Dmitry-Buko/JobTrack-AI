@@ -4,6 +4,8 @@ import {
   formatDate,
   formatRelativeDate,
   formatSalaryRange,
+  localDateString,
+  offsetLocalDateString,
   pluralize,
   safeExternalUrl,
   toDateInputValue,
@@ -62,10 +64,19 @@ describe('toDateInputValue', () => {
 
 describe('formatRelativeDate', () => {
   it('узнаёт сегодня и завтра', () => {
-    const now = new Date().toISOString();
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const now = localDateString();
+    const tomorrow = offsetLocalDateString(1);
     expect(formatRelativeDate(now)).toBe('Сегодня');
     expect(formatRelativeDate(tomorrow)).toBe('Завтра');
+  });
+});
+
+describe('localDateString / offsetLocalDateString', () => {
+  it('форматирует локальную дату без сдвига в UTC в полночь', () => {
+    const localMidnight = new Date(2026, 4, 9, 0, 30, 0);
+    expect(localDateString(localMidnight)).toBe('2026-05-09');
+    expect(offsetLocalDateString(2, localMidnight)).toBe('2026-05-11');
+    expect(offsetLocalDateString(-1, localMidnight)).toBe('2026-05-08');
   });
 });
 

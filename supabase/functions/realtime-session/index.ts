@@ -6,6 +6,7 @@ import {
   applicationBlock,
   difficultyExpectations,
   languageName,
+  profileSkillsBlock,
   topicLabel,
 } from '../shared/interview.ts';
 import { liveModel, maxQuestions } from '../shared/gemini.ts';
@@ -28,6 +29,10 @@ const bodySchema = z.object({
       description: clampedString(8000).nullable(),
     })
     .nullable(),
+  skills: z
+    .array(z.object({ name: z.string().max(120), level: z.number().int().min(1).max(5) }))
+    .max(50)
+    .optional(),
 });
 
 /**
@@ -75,6 +80,7 @@ Deno.serve(async (req) => {
       'Реплики держи короткими и живыми, как в настоящем разговоре. ' +
       'После последнего вопроса подведи короткий итог: сильные стороны и что повторить. ' +
       DATA_ONLY_RULE +
+      profileSkillsBlock(body.data.skills) +
       applicationBlock(
       application
         ? { ...application, description: clampText(application.description ?? '') || null }

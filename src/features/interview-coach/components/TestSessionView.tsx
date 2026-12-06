@@ -14,6 +14,7 @@ import {
   useGetHintMutation,
 } from '@/features/ai/api/aiApi';
 import { useGetApplicationsQuery } from '@/features/applications/api/applicationsApi';
+import { useGetSkillsQuery } from '@/features/profile/api/profileApi';
 import { assembleReport } from '@/features/ai/lib/report';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -38,15 +39,15 @@ import { useDictation, type DictationError } from '../testSession/useDictation';
 
 const MIN_ANSWER_LENGTH = 2;
 
-/** Задачи для фоновой оценки: ответы без evaluation (кроме уже оценённых). */
-function collectUnevaluated(
+/** Задачи для фоновой оценки: ответы без evaluation (кроме уже оценённых и пропущенных). */
+export function collectUnevaluated(
   messages: Array<{ id: string; role: string; content: string; evaluation: unknown; subtopic: string | null }>,
 ): EvaluationTask[] {
   const questions = messages.filter((message) => message.role === 'assistant');
   const answers = messages.filter((message) => message.role === 'user');
   const tasks: EvaluationTask[] = [];
   answers.forEach((answer, index) => {
-    if (answer.evaluation !== null) return;
+    if (answer.evaluation !== null || answer.content === SKIP_ANSWER_TEXT) return;
     const question = questions[index];
     if (!question) return;
     tasks.push({
@@ -70,6 +71,7 @@ export function TestSessionView({
   const toast = useToast();
   const { data: messages = [], isLoading: isLoadingMessages, refetch } = useGetMessagesQuery(session.id);
   const { data: applications = [] } = useGetApplicationsQuery();
+  const { data: skills = [] } = useGetSkillsQuery();
   const [addMessages] = useAddMessagesMutation();
   const [updateMessage] = useUpdateMessageMutation();
   const [generateQuestions, { isLoading: isGenerating }] = useGenerateQuestionsMutation();
@@ -162,6 +164,7 @@ export function TestSessionView({
               }
             : null,
           subtopics: session.selected_topics ?? null,
+          skills: skills.map((skill) => ({ name: skill.name, level: skill.self_assessed_level })),
         }).unwrap();
 
         await addMessages({
@@ -242,9 +245,30 @@ export function TestSessionView({
   const skipQuestion = async () => {
     if (!currentQuestion || submitting) return;
     setSubmitting(true);
-    await enqueueEvaluation(SKIP_ANSWER_TEXT, currentQuestion.content, currentQuestion.subtopic);
-    setSubmitting(false);
-    setHint(null);
+    dictation.stop();
+    try {
+      await addMessages({
+        sessionId: session.id,
+        messages: [
+          {
+            session_id: session.id,
+            role: 'user',
+            content: SKIP_ANSWER_TEXT,
+            turn_index: questions.length + currentIndex,
+            evaluation: { skipped: true },
+            subtopic: null,
+            hint_used: false,
+          },
+        ],
+      }).unwrap();
+      dispatch(answerSubmitted());
+      setHint(null);
+    } catch (error) {
+      console.error('[test-session] Не удалось пропустить вопрос:', error);
+      toast.error('Не удалось сохранить пропуск вопроса. Проверьте соединение.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const askHint = async () => {

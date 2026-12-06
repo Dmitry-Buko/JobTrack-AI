@@ -1,9 +1,9 @@
 import { BookOpenCheck, CheckCircle2, ChevronDown, Home, RotateCcw, Target } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
-import { useGetMessagesQuery } from '../api/sessionsApi';
+import { useGetMessagesQuery, useUpdateSessionReportMutation } from '../api/sessionsApi';
 import { computeOverallScore } from '@/features/ai/lib/report';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -14,9 +14,10 @@ import type { AnswerEvaluation, InterviewMessage, InterviewSession } from '@/typ
 import { DIFFICULTY_LABELS } from '@/types/interview';
 import { SKIP_ANSWER_TEXT } from '../lib/constants';
 import { WEAK_SUBTOPIC_THRESHOLD, subtopicLabel } from '../lib/subtopics';
-import { evaluationRetry } from '../testSession/testSessionSlice';
+import { evaluationRetry, sessionRestored } from '../testSession/testSessionSlice';
 import { evaluationProgress } from '../testSession/evaluationQueue';
 import { useEvaluationWorker } from '../testSession/useEvaluationWorker';
+import { collectUnevaluated } from './TestSessionView';
 import { EvaluationCard } from './EvaluationCard';
 import { ScoreRing } from './ScoreRing';
 
@@ -124,11 +125,35 @@ function computeWeakSubtopics(pairs: QuestionPair[]): string[] {
 export function TestResultsView({ session }: { session: InterviewSession }) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const activeSessionId = useAppSelector((state) => state.testSession.sessionId);
   const evaluations = useAppSelector((state) => state.testSession.evaluations);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [updateSessionReport] = useUpdateSessionReportMutation();
+  const lastSyncedScoreRef = useRef<number | null>(session.report?.overall_score ?? null);
 
-  const { data: messages = [] } = useGetMessagesQuery(session.id);
+  const { data: messages = [], isLoading: isLoadingMessages } = useGetMessagesQuery(session.id);
   useEvaluationWorker(session);
+
+  // Восстановление очереди оценок после перезагрузки экрана результатов (F5).
+  useEffect(() => {
+    if (isLoadingMessages || messages.length === 0) return;
+    const unevaluated = collectUnevaluated(messages);
+    if (unevaluated.length === 0) return;
+    const missing = unevaluated.filter((task) => !(task.userMessageId in evaluations));
+    if (activeSessionId !== session.id || missing.length > 0) {
+      const questionsCount = messages.filter((m) => m.role === 'assistant').length;
+      const answersCount = messages.filter((m) => m.role === 'user').length;
+      dispatch(
+        sessionRestored({
+          sessionId: session.id,
+          questionCount: questionsCount,
+          answeredCount: answersCount,
+          status: 'finished',
+          unevaluatedTasks: unevaluated,
+        }),
+      );
+    }
+  }, [isLoadingMessages, messages, evaluations, activeSessionId, session.id, dispatch]);
 
   const pairs = useMemo<QuestionPair[]>(() => {
     const questions = messages.filter((message) => message.role === 'assistant');
@@ -151,8 +176,36 @@ export function TestResultsView({ session }: { session: InterviewSession }) {
   );
 
   const overallScore = computeOverallScore(messages);
-  const answeredPairs = pairs.filter((pair) => pair.answer !== null);
-  const progress = evaluationProgress(evaluations, answeredPairs.length);
+  const nonSkippedPairs = pairs.filter(
+    (pair) => pair.answer !== null && pair.answer.content !== SKIP_ANSWER_TEXT,
+  );
+  const pendingEvaluationsCount = nonSkippedPairs.filter(
+    (pair) => pair.answer?.evaluation === null && !failedIds.has(pair.answer.id),
+  ).length;
+  const progress = evaluationProgress(evaluations, nonSkippedPairs.length);
+
+  // Дозаписываем актуальный overall_score в interview_sessions.report, когда все ответы оценены,
+  // чтобы Дашборд и История показывали реальный итоговый балл теста.
+  useEffect(() => {
+    if (isLoadingMessages || pendingEvaluationsCount > 0) return;
+    if (!session.report || overallScore === null) return;
+    if (session.report.overall_score === overallScore || lastSyncedScoreRef.current === overallScore) {
+      return;
+    }
+    lastSyncedScoreRef.current = overallScore;
+    void updateSessionReport({
+      id: session.id,
+      report: { ...session.report, overall_score: overallScore },
+    });
+  }, [
+    isLoadingMessages,
+    pendingEvaluationsCount,
+    overallScore,
+    session.id,
+    session.report,
+    updateSessionReport,
+  ]);
+
   const weakSubtopics = computeWeakSubtopics(pairs);
   const percent = overallScore != null ? Math.round((overallScore / 5) * 100) : null;
   const duration = session.completed_at ? formatDuration(session.created_at, session.completed_at) : null;
@@ -169,6 +222,7 @@ export function TestResultsView({ session }: { session: InterviewSession }) {
   };
 
   const repeatSetup = (subtopics: string[]) => ({
+    topic: session.topic,
     subtopics,
     difficulty: session.difficulty,
     questionCount: session.question_count,

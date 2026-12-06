@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { localDateString, offsetLocalDateString } from '@/lib/utils';
 import type { Application } from '@/types/application';
 
 import { filterApplications, sortApplications, DEFAULT_FILTERS } from './filters';
@@ -54,12 +55,12 @@ describe('filterApplications', () => {
   });
 
   it('«Ближайшие 7 дней»: сегодняшние и будущие даты в пределах недели', () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     const items = [
       makeApplication({ id: 'today', next_action_at: today }),
-      makeApplication({ id: 'in-3-days', next_action_at: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) }),
-      makeApplication({ id: 'in-8-days', next_action_at: new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10) }),
-      makeApplication({ id: 'yesterday', next_action_at: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) }),
+      makeApplication({ id: 'in-3-days', next_action_at: offsetLocalDateString(3) }),
+      makeApplication({ id: 'in-8-days', next_action_at: offsetLocalDateString(8) }),
+      makeApplication({ id: 'yesterday', next_action_at: offsetLocalDateString(-1) }),
       makeApplication({ id: 'no-date', next_action_at: null }),
     ];
     const week = filterApplications(items, { ...DEFAULT_FILTERS, due: 'week' });

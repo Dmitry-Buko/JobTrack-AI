@@ -52,6 +52,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['**/*greek*.woff2', '**/*vietnamese*.woff2'],
         // SPA-фолбэк уже делает Netlify (_redirects); офлайн-режим не критичен.
         navigateFallback: null,
       },
