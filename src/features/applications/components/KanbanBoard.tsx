@@ -46,7 +46,7 @@ interface KanbanCardProps {
 }
 
 const COMPACT_INPUT =
-  'w-full rounded-lg bg-surface-muted px-2.5 py-1.5 text-[13px] text-text ' +
+  'w-full rounded-lg bg-surface-muted px-2.5 py-1.5 text-[16px] sm:text-[13px] text-text ' +
   'placeholder:text-muted focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/60';
 
 function KanbanCard({ application, onUpdate, statusDisabled }: KanbanCardProps) {
@@ -247,10 +247,10 @@ function KanbanCard({ application, onUpdate, statusDisabled }: KanbanCardProps) 
           isDragging ? 'shadow-raised' : 'shadow-card',
         )}
       >
-        {/* Ручка перетаскивания — не мешает ссылке и меню статуса */}
+        {/* Ручка перетаскивания — touch-none защищает drag-жест от скролла на мобильных */}
         <button
           type="button"
-          className="absolute left-2 top-2.5 cursor-grab rounded text-muted/70 transition-colors hover:text-text active:cursor-grabbing"
+          className="touch-none absolute left-1.5 top-2 cursor-grab rounded p-1 text-muted/70 transition-colors hover:text-text active:cursor-grabbing"
           aria-label={`Перетащить вакансию «${application.position}» в другую колонку`}
           {...attributes}
           {...listeners}

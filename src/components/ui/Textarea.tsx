@@ -24,7 +24,7 @@ export function Textarea({ label, error, hint, className, id, ...rest }: Textare
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${areaId}-error` : hint ? `${areaId}-hint` : undefined}
         className={cn(
-          'squircle min-h-24 w-full rounded-control bg-surface-muted px-3 py-2.5 text-[15px] text-text',
+          'squircle min-h-24 w-full rounded-control bg-surface-muted px-3 py-2.5 text-[16px] sm:text-[15px] text-text',
           'transition duration-200 ease-[var(--ease-ios)]',
           'placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50',
           'focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/60',

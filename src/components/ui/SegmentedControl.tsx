@@ -45,8 +45,8 @@ export function SegmentedControl<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex flex-1 items-center justify-center gap-2 rounded-[9px] px-3',
-              size === 'lg' ? 'h-11 text-[15px]' : 'h-8 text-[13px]',
+              'flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2.5 text-center leading-tight',
+              size === 'lg' ? 'min-h-11 py-1.5 text-[14px] sm:text-[15px]' : 'min-h-8 py-1 text-[13px]',
               'font-medium transition duration-200 ease-[var(--ease-ios)]',
               active
                 ? 'bg-surface text-text shadow-[0_1px_4px_rgba(0,0,0,0.14)]'

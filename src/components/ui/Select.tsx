@@ -26,7 +26,7 @@ export function Select({ label, error, hint, className, id, children, ...rest }:
           id={selectId}
           aria-invalid={error ? true : undefined}
           className={cn(
-            'squircle h-10 w-full appearance-none rounded-control bg-surface-muted px-3 pr-9 text-[15px] text-text',
+            'squircle h-11 sm:h-10 w-full appearance-none rounded-control bg-surface-muted px-3 pr-9 text-[16px] sm:text-[15px] text-text',
             'transition duration-200 ease-[var(--ease-ios)]',
             'disabled:cursor-not-allowed disabled:opacity-50',
             'focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/60',

@@ -13,8 +13,8 @@ export const MARKET_LEVELS: Array<{ value: MarketLevel; label: string }> = [
 ];
 
 export const MARKET_REGIONS: Array<{ value: MarketRegion; label: string }> = [
-  { value: 'belarus', label: 'Только Беларусь' },
-  { value: 'worldwide', label: 'Все удалённые (Worldwide)' },
+  { value: 'belarus', label: 'Беларусь' },
+  { value: 'worldwide', label: 'Весь мир' },
 ];
 
 export interface SearchProfile {

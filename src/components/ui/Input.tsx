@@ -11,7 +11,7 @@ export interface InputProps extends ComponentPropsWithRef<'input'> {
 
 /** Поля в духе iOS: заливка на поверхности группы, без рамок. */
 const CONTROL_CLASSES = [
-  'squircle h-10 w-full rounded-control bg-surface-muted px-3 text-[15px] text-text',
+  'squircle h-11 sm:h-10 w-full rounded-control bg-surface-muted px-3 text-[16px] sm:text-[15px] text-text',
   'transition duration-200 ease-[var(--ease-ios)]',
   'placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50',
   'focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/60',

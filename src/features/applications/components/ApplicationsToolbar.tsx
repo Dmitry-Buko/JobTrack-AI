@@ -114,10 +114,10 @@ export function ApplicationsToolbar({
           ))}
         </Select>
 
-        <div className="flex items-center pb-[1px]">
+        <div className="flex flex-1 items-center pb-[1px] sm:flex-none">
           <SegmentedControl
             aria-label="Представление"
-            className="w-[200px]"
+            className="w-full sm:w-[200px]"
             value={view}
             onChange={onViewChange}
             options={[
