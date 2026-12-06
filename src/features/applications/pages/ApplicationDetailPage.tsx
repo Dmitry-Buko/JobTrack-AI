@@ -18,7 +18,11 @@ import { PageLoader } from '@/components/ui/PageLoader';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatSalaryRange, safeExternalUrl } from '@/lib/utils';
 import { INTERVIEW_MODE_LABELS, TOPIC_LABELS } from '@/types/interview';
-import { WORK_FORMAT_LABELS, type ApplicationStatus } from '@/types/application';
+import {
+  SOURCE_CHANNEL_LABELS,
+  WORK_FORMAT_LABELS,
+  type ApplicationStatus,
+} from '@/types/application';
 
 import { useDeleteApplicationMutation, useGetApplicationQuery, useUpdateApplicationMutation } from '../api/applicationsApi';
 import { CoverLetterPanel } from '../components/CoverLetterPanel';
@@ -150,7 +154,7 @@ export function ApplicationDetailPage() {
       <Card>
         <CardHeader title="Детали" />
         <CardContent>
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             <MetaItem label="Зарплата" value={formatSalaryRange(application.salary_min, application.salary_max)} />
             <MetaItem
               label="Дата отклика"
@@ -159,6 +163,20 @@ export function ApplicationDetailPage() {
             <MetaItem
               label="Следующее действие"
               value={application.next_action_at ? formatDate(application.next_action_at) : '—'}
+            />
+            <MetaItem
+              label="Канал отклика"
+              value={
+                application.source_channel ? SOURCE_CHANNEL_LABELS[application.source_channel] : '—'
+              }
+            />
+            <MetaItem
+              label="Рекрутер"
+              value={application.recruiter_name ?? '—'}
+            />
+            <MetaItem
+              label="Контакт рекрутера"
+              value={application.recruiter_contact ?? '—'}
             />
             <MetaItem label="Создана" value={formatDate(application.created_at)} />
             <MetaItem label="Обновлена" value={formatDate(application.updated_at)} />

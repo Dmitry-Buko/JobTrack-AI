@@ -56,7 +56,15 @@ export function filterApplications(
       if (filters.due === 'week' && (day < today || day > inWeek)) return false;
     }
     if (search) {
-      const haystack = `${application.company} ${application.position}`.toLowerCase();
+      const haystack = [
+        application.company,
+        application.position,
+        application.recruiter_name ?? '',
+        application.recruiter_contact ?? '',
+        application.notes ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
       if (!haystack.includes(search)) return false;
     }
     return true;

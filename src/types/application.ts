@@ -27,6 +27,27 @@ export type WorkFormat = (typeof WORK_FORMATS)[number];
 export const PRIORITIES = ['low', 'medium', 'high'] as const;
 export type ApplicationPriority = (typeof PRIORITIES)[number];
 
+export const SOURCE_CHANNELS = [
+  'telegram',
+  'linkedin',
+  'rabota_by',
+  'hh',
+  'company_site',
+  'referral',
+  'other',
+] as const;
+export type SourceChannel = (typeof SOURCE_CHANNELS)[number];
+
+export const SOURCE_CHANNEL_LABELS: Record<SourceChannel, string> = {
+  telegram: 'Telegram',
+  linkedin: 'LinkedIn',
+  rabota_by: 'rabota.by',
+  hh: 'hh.ru',
+  company_site: 'Сайт компании',
+  referral: 'Реферал',
+  other: 'Другое',
+};
+
 export interface StatusMeta {
   label: string;
   badgeClass: string;
@@ -115,6 +136,9 @@ export interface Application {
   applied_at: string | null;
   next_action_at: string | null;
   notes: string | null;
+  recruiter_name?: string | null;
+  recruiter_contact?: string | null;
+  source_channel?: SourceChannel | null;
   cover_letter?: string | null;
   created_at: string;
   updated_at: string;

@@ -8,19 +8,40 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { pluralize } from '@/lib/utils';
-import type { Application, ApplicationStatus } from '@/types/application';
+import type { Application, ApplicationInsert, ApplicationUpdate } from '@/types/application';
 
-import { useGetApplicationsQuery, useUpdateApplicationMutation } from '../api/applicationsApi';
-import { ApplicationCard } from '../components/ApplicationCard';
+import {
+  useCreateApplicationMutation,
+  useDeleteApplicationMutation,
+  useGetApplicationsQuery,
+  useUpdateApplicationMutation,
+} from '../api/applicationsApi';
+import { ApplicationsTable } from '../components/ApplicationsTable';
 import { ApplicationsToolbar, type ApplicationsView } from '../components/ApplicationsToolbar';
 import { KanbanBoard } from '../components/KanbanBoard';
-import { DEFAULT_FILTERS, filterApplications, sortApplications, type ApplicationFilters, type ApplicationSort } from '../lib/filters';
+import {
+  DEFAULT_FILTERS,
+  filterApplications,
+  sortApplications,
+  type ApplicationFilters,
+  type ApplicationSort,
+} from '../lib/filters';
+
+const VIEW_STORAGE_KEY = 'applications:view';
+
+function loadView(): ApplicationsView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === 'board' ? 'board' : 'table';
+  } catch {
+    return 'table';
+  }
+}
 
 function ApplicationsSkeleton() {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} className="h-32" />
+    <div className="space-y-3">
+      {Array.from({ length: 5 }, (_, index) => (
+        <Skeleton key={index} className="h-16" />
       ))}
     </div>
   );
@@ -29,23 +50,57 @@ function ApplicationsSkeleton() {
 export function ApplicationsPage() {
   const { data: applications = [], isLoading, isError, error, refetch } = useGetApplicationsQuery();
   const [updateApplication] = useUpdateApplicationMutation();
+  const [createApplication] = useCreateApplicationMutation();
+  const [deleteApplication] = useDeleteApplicationMutation();
   const toast = useToast();
 
   const [filters, setFilters] = useState<ApplicationFilters>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<ApplicationSort>('updated_desc');
-  const [view, setView] = useState<ApplicationsView>('list');
+  const [view, setView] = useState<ApplicationsView>(loadView);
 
   const visibleApplications = useMemo(
     () => sortApplications(filterApplications(applications, filters), sort),
     [applications, filters, sort],
   );
 
-  const handleStatusChange = async (application: Application, status: ApplicationStatus) => {
+  const handleViewChange = (next: ApplicationsView) => {
+    setView(next);
     try {
-      await updateApplication({ id: application.id, changes: { status } }).unwrap();
-      toast.success('Статус обновлён');
+      localStorage.setItem(VIEW_STORAGE_KEY, next);
     } catch {
-      toast.error('Не удалось изменить статус. Попробуйте ещё раз.');
+      /* игнорируем ошибку хранилища */
+    }
+  };
+
+  const handleUpdate = async (application: Application, changes: ApplicationUpdate) => {
+    try {
+      await updateApplication({ id: application.id, changes }).unwrap();
+      toast.success(
+        Object.keys(changes).length === 1 && 'status' in changes
+          ? 'Статус обновлён'
+          : 'Изменения сохранены',
+      );
+    } catch {
+      toast.error('Не удалось сохранить изменения. Попробуйте ещё раз.');
+    }
+  };
+
+  const handleCreate = async (input: ApplicationInsert) => {
+    try {
+      await createApplication(input).unwrap();
+      toast.success('Отклик добавлен');
+    } catch {
+      toast.error('Не удалось добавить отклик. Попробуйте ещё раз.');
+      throw new Error('create failed');
+    }
+  };
+
+  const handleDelete = async (application: Application) => {
+    try {
+      await deleteApplication(application.id).unwrap();
+      toast.success('Вакансия удалена');
+    } catch {
+      toast.error('Не удалось удалить вакансию. Попробуйте ещё раз.');
     }
   };
 
@@ -72,14 +127,18 @@ export function ApplicationsPage() {
       ) : isError ? (
         <ErrorState
           title="Не удалось загрузить вакансии"
-          message={typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: string }).message) : undefined}
+          message={
+            typeof error === 'object' && error !== null && 'message' in error
+              ? String((error as { message: string }).message)
+              : undefined
+          }
           onRetry={() => void refetch()}
         />
       ) : applications.length === 0 ? (
         <EmptyState
           icon={<Briefcase className="size-6" aria-hidden />}
           title="Пока нет сохранённых вакансий"
-          description="Добавьте первую вакансию, чтобы отслеживать отклики, собеседования и офферы в одном месте."
+          description="Добавьте первую вакансию или отклик рекрутеру, чтобы отслеживать статусы, сроки и комментарии."
           action={
             <Link to="/applications/new">
               <Button>Добавить первую вакансию</Button>
@@ -94,7 +153,7 @@ export function ApplicationsPage() {
             sort={sort}
             onSortChange={setSort}
             view={view}
-            onViewChange={setView}
+            onViewChange={handleViewChange}
           />
 
           {visibleApplications.length === 0 ? (
@@ -106,20 +165,17 @@ export function ApplicationsPage() {
                   : undefined
               }
             />
-          ) : view === 'list' ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {visibleApplications.map((application) => (
-                <ApplicationCard
-                  key={application.id}
-                  application={application}
-                  onStatusChange={(status) => void handleStatusChange(application, status)}
-                />
-              ))}
-            </div>
+          ) : view === 'table' ? (
+            <ApplicationsTable
+              applications={visibleApplications}
+              onUpdate={handleUpdate}
+              onCreate={handleCreate}
+              onDelete={handleDelete}
+            />
           ) : (
             <KanbanBoard
               applications={visibleApplications}
-              onStatusChange={(application, status) => void handleStatusChange(application, status)}
+              onUpdate={handleUpdate}
             />
           )}
         </>

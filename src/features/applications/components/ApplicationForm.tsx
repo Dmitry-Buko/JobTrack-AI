@@ -10,6 +10,8 @@ import {
   APPLICATION_STATUS_META,
   PRIORITIES,
   PRIORITY_LABELS,
+  SOURCE_CHANNELS,
+  SOURCE_CHANNEL_LABELS,
   WORK_FORMATS,
   WORK_FORMAT_LABELS,
   type Application,
@@ -144,6 +146,29 @@ export function ApplicationForm({
           error={errors.next_action_at?.message}
           {...register('next_action_at')}
         />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Input
+          label="Рекрутер"
+          placeholder="Имя рекрутера"
+          error={errors.recruiter_name?.message}
+          {...register('recruiter_name')}
+        />
+        <Input
+          label="Контакт рекрутера"
+          placeholder="@username, email или ссылка"
+          error={errors.recruiter_contact?.message}
+          {...register('recruiter_contact')}
+        />
+        <Select label="Канал отклика" {...register('source_channel')}>
+          <option value="">Не указан</option>
+          {SOURCE_CHANNELS.map((channel) => (
+            <option key={channel} value={channel}>
+              {SOURCE_CHANNEL_LABELS[channel]}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <Textarea

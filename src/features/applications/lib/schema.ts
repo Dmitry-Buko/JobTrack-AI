@@ -3,11 +3,13 @@ import { z } from 'zod';
 import {
   APPLICATION_STATUSES,
   PRIORITIES,
+  SOURCE_CHANNELS,
   WORK_FORMATS,
   type Application,
   type ApplicationInsert,
   type ApplicationPriority,
   type ApplicationStatus,
+  type SourceChannel,
   type WorkFormat,
 } from '@/types/application';
 
@@ -25,6 +27,9 @@ export interface ApplicationFormValues {
   priority: ApplicationPriority;
   applied_at: string;
   next_action_at: string;
+  recruiter_name: string;
+  recruiter_contact: string;
+  source_channel: SourceChannel | '';
   notes: string;
 }
 
@@ -58,6 +63,9 @@ export const applicationFormSchema = z
     priority: z.enum(PRIORITIES),
     applied_at: z.string(),
     next_action_at: z.string(),
+    recruiter_name: optionalString(120),
+    recruiter_contact: optionalString(200),
+    source_channel: z.union([z.enum(SOURCE_CHANNELS), z.literal('')]),
     notes: optionalString(5000),
   })
   .refine(
@@ -81,6 +89,9 @@ export const EMPTY_APPLICATION_FORM: ApplicationFormValues = {
   priority: 'medium',
   applied_at: '',
   next_action_at: '',
+  recruiter_name: '',
+  recruiter_contact: '',
+  source_channel: '',
   notes: '',
 };
 
@@ -98,6 +109,9 @@ export function applicationToFormValues(application: Application): ApplicationFo
     priority: application.priority,
     applied_at: application.applied_at?.slice(0, 10) ?? '',
     next_action_at: application.next_action_at?.slice(0, 10) ?? '',
+    recruiter_name: application.recruiter_name ?? '',
+    recruiter_contact: application.recruiter_contact ?? '',
+    source_channel: application.source_channel ?? '',
     notes: application.notes ?? '',
   };
 }
@@ -116,6 +130,9 @@ export function formValuesToInsert(values: ApplicationFormValues): ApplicationIn
     priority: values.priority,
     applied_at: values.applied_at === '' ? null : values.applied_at,
     next_action_at: values.next_action_at === '' ? null : values.next_action_at,
+    recruiter_name: values.recruiter_name.trim() === '' ? null : values.recruiter_name.trim(),
+    recruiter_contact: values.recruiter_contact.trim() === '' ? null : values.recruiter_contact.trim(),
+    source_channel: values.source_channel === '' ? null : values.source_channel,
     notes: values.notes.trim() === '' ? null : values.notes.trim(),
   };
 }

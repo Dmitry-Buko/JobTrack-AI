@@ -1,4 +1,4 @@
-import { LayoutGrid, List, Plus } from 'lucide-react';
+import { LayoutGrid, Plus, Table2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
@@ -22,7 +22,7 @@ import {
   type ApplicationSort,
 } from '../lib/filters';
 
-export type ApplicationsView = 'list' | 'board';
+export type ApplicationsView = 'table' | 'board';
 
 export interface ApplicationsToolbarProps {
   filters: ApplicationFilters;
@@ -47,7 +47,7 @@ export function ApplicationsToolbar({
         <Input
           type="search"
           label="Поиск"
-          placeholder="Компания или должность"
+          placeholder="Компания, роль, рекрутер…"
           value={filters.search}
           onChange={(event) => onFiltersChange({ ...filters, search: event.target.value })}
         />
@@ -117,12 +117,12 @@ export function ApplicationsToolbar({
         <div className="flex items-center pb-[1px]">
           <SegmentedControl
             aria-label="Представление"
-            className="w-[112px]"
+            className="w-[200px]"
             value={view}
             onChange={onViewChange}
             options={[
-              { value: 'list', label: 'Список', icon: List, srLabel: 'Список' },
-              { value: 'board', label: 'Доска', icon: LayoutGrid, srLabel: 'Доска' },
+              { value: 'table', label: 'Таблица', icon: Table2 },
+              { value: 'board', label: 'Канбан', icon: LayoutGrid },
             ]}
           />
         </div>

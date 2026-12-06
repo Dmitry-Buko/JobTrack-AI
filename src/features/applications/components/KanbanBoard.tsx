@@ -9,18 +9,25 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { restrictToHorizontalAxis } from '@dnd-kit/modifiers';
-import {
-  sortableKeyboardCoordinates,
-} from '@dnd-kit/sortable';
-import { CalendarClock, GripVertical } from 'lucide-react';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { CalendarClock, Check, GripVertical, Pencil, User, X } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Button } from '@/components/ui/Button';
 import { cn, formatDueDate, formatSalaryRange, isOverdue } from '@/lib/utils';
 import {
   APPLICATION_STATUSES,
   APPLICATION_STATUS_META,
+  PRIORITIES,
+  PRIORITY_LABELS,
+  SOURCE_CHANNELS,
+  SOURCE_CHANNEL_LABELS,
   type Application,
+  type ApplicationPriority,
   type ApplicationStatus,
+  type ApplicationUpdate,
+  type SourceChannel,
 } from '@/types/application';
 
 import { PriorityBadge } from './PriorityBadge';
@@ -28,21 +35,198 @@ import { StatusMenu } from './StatusMenu';
 
 export interface KanbanBoardProps {
   applications: Application[];
-  onStatusChange: (application: Application, status: ApplicationStatus) => void;
+  onUpdate: (application: Application, changes: ApplicationUpdate) => Promise<void> | void;
   statusDisabled?: boolean;
 }
 
 interface KanbanCardProps {
   application: Application;
-  onStatusChange: (status: ApplicationStatus) => void;
+  onUpdate: (changes: ApplicationUpdate) => Promise<void> | void;
   statusDisabled?: boolean;
 }
 
-function KanbanCard({ application, onStatusChange, statusDisabled }: KanbanCardProps) {
+const COMPACT_INPUT =
+  'w-full rounded-lg bg-surface-muted px-2.5 py-1.5 text-[13px] text-text ' +
+  'placeholder:text-muted focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/60';
+
+function KanbanCard({ application, onUpdate, statusDisabled }: KanbanCardProps) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [position, setPosition] = useState(application.position);
+  const [company, setCompany] = useState(application.company);
+  const [recruiterName, setRecruiterName] = useState(application.recruiter_name ?? '');
+  const [recruiterContact, setRecruiterContact] = useState(application.recruiter_contact ?? '');
+  const [sourceChannel, setSourceChannel] = useState<SourceChannel | ''>(
+    application.source_channel ?? '',
+  );
+  const [priority, setPriority] = useState<ApplicationPriority>(application.priority);
+  const [appliedAt, setAppliedAt] = useState(application.applied_at?.slice(0, 10) ?? '');
+  const [nextActionAt, setNextActionAt] = useState(application.next_action_at?.slice(0, 10) ?? '');
+  const [notes, setNotes] = useState(application.notes ?? '');
+
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: application.id,
     data: { status: application.status },
+    disabled: editing,
   });
+
+  const openEditor = () => {
+    setPosition(application.position);
+    setCompany(application.company);
+    setRecruiterName(application.recruiter_name ?? '');
+    setRecruiterContact(application.recruiter_contact ?? '');
+    setSourceChannel(application.source_channel ?? '');
+    setPriority(application.priority);
+    setAppliedAt(application.applied_at?.slice(0, 10) ?? '');
+    setNextActionAt(application.next_action_at?.slice(0, 10) ?? '');
+    setNotes(application.notes ?? '');
+    setEditing(true);
+  };
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmedCompany = company.trim();
+    const trimmedPosition = position.trim();
+    if (!trimmedCompany || !trimmedPosition) return;
+
+    setSaving(true);
+    try {
+      await onUpdate({
+        company: trimmedCompany.slice(0, 120),
+        position: trimmedPosition.slice(0, 120),
+        recruiter_name: recruiterName.trim() || null,
+        recruiter_contact: recruiterContact.trim() || null,
+        source_channel: sourceChannel || null,
+        priority,
+        applied_at: appliedAt || null,
+        next_action_at: nextActionAt || null,
+        notes: notes.trim() || null,
+      });
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <div ref={setNodeRef} className="squircle rounded-[16px] bg-surface p-3 shadow-pop ring-1 ring-accent/30">
+        <form onSubmit={(e) => void handleSave(e)} className="space-y-2">
+          <input
+            type="text"
+            required
+            aria-label="Должность"
+            placeholder="Должность *"
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
+            className={cn(COMPACT_INPUT, 'font-semibold')}
+          />
+          <input
+            type="text"
+            required
+            aria-label="Компания"
+            placeholder="Компания *"
+            value={company}
+            onChange={(e) => setCompany(e.target.value)}
+            className={COMPACT_INPUT}
+          />
+          <div className="grid grid-cols-2 gap-1.5">
+            <input
+              type="text"
+              aria-label="Имя рекрутера"
+              placeholder="Рекрутер"
+              value={recruiterName}
+              onChange={(e) => setRecruiterName(e.target.value)}
+              className={COMPACT_INPUT}
+            />
+            <select
+              aria-label="Канал отклика"
+              value={sourceChannel}
+              onChange={(e) => setSourceChannel(e.target.value as SourceChannel | '')}
+              className={COMPACT_INPUT}
+            >
+              <option value="">Канал</option>
+              {SOURCE_CHANNELS.map((ch) => (
+                <option key={ch} value={ch}>
+                  {SOURCE_CHANNEL_LABELS[ch]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <input
+            type="text"
+            aria-label="Контакт рекрутера"
+            placeholder="Контакт (@tg, email, ссылка)"
+            value={recruiterContact}
+            onChange={(e) => setRecruiterContact(e.target.value)}
+            className={COMPACT_INPUT}
+          />
+          <select
+            aria-label="Приоритет"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as ApplicationPriority)}
+            className={COMPACT_INPUT}
+          >
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                Приоритет: {PRIORITY_LABELS[p]}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-2 gap-1.5">
+            <div>
+              <span className="mb-0.5 block text-[11px] text-muted">Отклик</span>
+              <input
+                type="date"
+                aria-label="Дата отклика"
+                value={appliedAt}
+                onChange={(e) => setAppliedAt(e.target.value)}
+                className={cn(COMPACT_INPUT, 'tabular px-2 text-[12px]')}
+              />
+            </div>
+            <div>
+              <span className="mb-0.5 block text-[11px] text-muted">Срок</span>
+              <input
+                type="date"
+                aria-label="Срок следующего действия"
+                value={nextActionAt}
+                onChange={(e) => setNextActionAt(e.target.value)}
+                className={cn(COMPACT_INPUT, 'tabular px-2 text-[12px]')}
+              />
+            </div>
+          </div>
+          <textarea
+            rows={2}
+            aria-label="Комментарий"
+            placeholder="Комментарий…"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className={COMPACT_INPUT}
+          />
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditing(false)}
+              icon={<X className="size-3.5" aria-hidden />}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={saving}
+              icon={<Check className="size-3.5" aria-hidden />}
+            >
+              Сохранить
+            </Button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -79,15 +263,36 @@ function KanbanCard({ application, onStatusChange, statusDisabled }: KanbanCardP
           className="absolute inset-0 rounded-[16px]"
           aria-label={`Открыть вакансию: ${application.company} — ${application.position}`}
         />
-        <div className="pointer-events-none flex flex-col gap-1.5 pr-8">
+
+        <div className="pointer-events-none flex flex-col gap-1.5 pr-14">
           <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-text">
             {application.position}
           </h3>
           <p className="truncate text-[13px] text-muted">{application.company}</p>
-          <p className="tabular text-[13px] text-muted">
-            {formatSalaryRange(application.salary_min, application.salary_max)}
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5">
+          {(application.recruiter_name || application.source_channel) && (
+            <p className="flex items-center gap-1 truncate text-[12px] text-muted">
+              <User className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="truncate">
+                {[
+                  application.recruiter_name,
+                  application.source_channel ? SOURCE_CHANNEL_LABELS[application.source_channel] : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </p>
+          )}
+          {(application.salary_min != null || application.salary_max != null) && (
+            <p className="tabular text-[13px] text-muted">
+              {formatSalaryRange(application.salary_min, application.salary_max)}
+            </p>
+          )}
+          {application.notes && (
+            <p className="line-clamp-2 text-[12px] leading-snug text-muted/90">
+              {application.notes}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <PriorityBadge priority={application.priority} />
             {application.next_action_at && (
               <span
@@ -101,10 +306,20 @@ function KanbanCard({ application, onStatusChange, statusDisabled }: KanbanCardP
             )}
           </div>
         </div>
-        <div className="pointer-events-auto absolute right-2 top-2 z-10">
+
+        <div className="pointer-events-auto absolute right-2 top-2 z-10 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={openEditor}
+            title="Редактировать карточку"
+            aria-label={`Редактировать вакансию ${application.company} — ${application.position}`}
+            className="flex size-7 items-center justify-center rounded-full text-muted transition hover:bg-surface-muted hover:text-text"
+          >
+            <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden />
+          </button>
           <StatusMenu
             value={application.status}
-            onChange={onStatusChange}
+            onChange={(status) => void onUpdate({ status })}
             disabled={statusDisabled}
             size="sm"
             align="right"
@@ -119,12 +334,12 @@ function KanbanCard({ application, onStatusChange, statusDisabled }: KanbanCardP
 function KanbanColumn({
   status,
   applications,
-  onStatusChange,
+  onUpdate,
   statusDisabled,
 }: {
   status: ApplicationStatus;
   applications: Application[];
-  onStatusChange: (application: Application, status: ApplicationStatus) => void;
+  onUpdate: (application: Application, changes: ApplicationUpdate) => Promise<void> | void;
   statusDisabled?: boolean;
 }) {
   const meta = APPLICATION_STATUS_META[status];
@@ -152,7 +367,7 @@ function KanbanColumn({
           <KanbanCard
             key={application.id}
             application={application}
-            onStatusChange={(next) => onStatusChange(application, next)}
+            onUpdate={(changes) => onUpdate(application, changes)}
             statusDisabled={statusDisabled}
           />
         ))}
@@ -167,10 +382,10 @@ function KanbanColumn({
 }
 
 /**
- * Kanban-доска: 7 колонок статусов, горизонтальная прокрутка на узких экранах.
- * Перетаскивание — за ручку слева на карточке; альтернативно смена статуса меню.
+ * Kanban-доска: 7 колонок статусов, перетаскивание за ручку слева
+ * и ручное редактирование любой карточки прямо на доске.
  */
-export function KanbanBoard({ applications, onStatusChange, statusDisabled }: KanbanBoardProps) {
+export function KanbanBoard({ applications, onUpdate, statusDisabled }: KanbanBoardProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -184,7 +399,7 @@ export function KanbanBoard({ applications, onStatusChange, statusDisabled }: Ka
     const application = applications.find((item) => item.id === applicationId);
     if (!application || application.status === targetStatus) return;
 
-    onStatusChange(application, targetStatus as ApplicationStatus);
+    void onUpdate(application, { status: targetStatus as ApplicationStatus });
   };
 
   return (
@@ -200,7 +415,7 @@ export function KanbanBoard({ applications, onStatusChange, statusDisabled }: Ka
               key={status}
               status={status}
               applications={applications.filter((item) => item.status === status)}
-              onStatusChange={onStatusChange}
+              onUpdate={onUpdate}
               statusDisabled={statusDisabled}
             />
           ))}

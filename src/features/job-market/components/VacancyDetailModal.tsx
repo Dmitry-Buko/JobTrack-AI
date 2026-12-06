@@ -77,6 +77,7 @@ export function VacancyDetailModal({
         priority: 'medium',
         applied_at: null,
         next_action_at: null,
+        source_channel: vacancy.source === 'telegram' ? 'telegram' : 'other',
         notes: vacancy.salary ? `Указанная зарплата: ${vacancy.salary}` : null,
       }).unwrap();
       toast.success('Вакансия добавлена в ваш трекер');

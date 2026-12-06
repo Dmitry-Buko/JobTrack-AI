@@ -47,6 +47,12 @@ describe('filterApplications', () => {
     const byPosition = filterApplications(applications, { ...DEFAULT_FILTERS, search: 'react' });
     expect(byPosition).toHaveLength(1);
     expect(byPosition[0].id).toBe('2');
+
+    const withRecruiter = [
+      makeApplication({ id: 'r1', recruiter_name: 'Анна Смирнова', notes: 'Ждём фидбек в пятницу' }),
+    ];
+    expect(filterApplications(withRecruiter, { ...DEFAULT_FILTERS, search: 'анна' })).toHaveLength(1);
+    expect(filterApplications(withRecruiter, { ...DEFAULT_FILTERS, search: 'фидбек' })).toHaveLength(1);
   });
 
   it('фильтрует по статусу и приоритету', () => {
