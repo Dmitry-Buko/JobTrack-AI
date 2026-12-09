@@ -10,30 +10,58 @@ import type { reportResponseSchema } from './schemas';
 
 export type ReportAiPart = ReturnType<typeof reportResponseSchema.parse>;
 
+/**
+ * Веса критериев: упор на понимание сути (35%) и корректность (35%).
+ * Если критерий получил insufficient_data (например, вопрос не просил пример кода),
+ * его вес перераспределяется между оценёнными критериями — кандидат не теряет балл.
+ */
+export const CRITERION_WEIGHTS: Record<EvaluationCriterion, number> = {
+  understanding: 0.35,
+  correctness: 0.35,
+  completeness: 0.15,
+  explanation_quality: 0.1,
+  practical_application: 0.05,
+};
+
 function isEvaluation(
   value: AnswerEvaluation | SkippedAnswerMark | null | undefined,
 ): value is AnswerEvaluation {
   return Boolean(value) && !('skipped' in (value as SkippedAnswerMark));
 }
 
-function numericScores(evaluation: AnswerEvaluation): number[] {
-  return Object.values(evaluation.scores)
-    .map((score) => ('score' in score ? score.score : null))
-    .filter((score): score is 1 | 2 | 3 | 4 | 5 => score !== null);
+/**
+ * Взвешенная оценка одного ответа (1–5) с точностью до 0.1.
+ * null — если ни один критерий не оценён числом.
+ */
+export function computeEvaluationScore(evaluation: AnswerEvaluation | null | undefined): number | null {
+  if (!evaluation) return null;
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const [criterion, entry] of Object.entries(evaluation.scores) as Array<
+    [EvaluationCriterion, AnswerEvaluation['scores'][EvaluationCriterion]]
+  >) {
+    if (!('score' in entry)) continue;
+    const weight = CRITERION_WEIGHTS[criterion] ?? 0.2;
+    weightedSum += entry.score * weight;
+    totalWeight += weight;
+  }
+  if (totalWeight === 0) return null;
+  return Math.round((weightedSum / totalWeight) * 10) / 10;
 }
 
 /**
- * Средний балл по всем оценённым критериям всех ответов (1–5).
- * null — если ни один критерий не был оценён числом.
+ * Средний балл по всем оценённым ответам сессии (1–5) на основе взвешенных оценок.
+ * null — если ни один ответ не имеет числовых оценок.
  */
 export function computeOverallScore(messages: Pick<InterviewMessage, 'role' | 'evaluation'>[]): number | null {
-  const all: number[] = [];
+  const answerScores: number[] = [];
   for (const message of messages) {
     if (message.role !== 'user' || !isEvaluation(message.evaluation)) continue;
-    all.push(...numericScores(message.evaluation));
+    const score = computeEvaluationScore(message.evaluation);
+    if (score !== null) answerScores.push(score);
   }
-  if (all.length === 0) return null;
-  return Math.round((all.reduce((sum, score) => sum + score, 0) / all.length) * 10) / 10;
+  if (answerScores.length === 0) return null;
+  return Math.round((answerScores.reduce((sum, score) => sum + score, 0) / answerScores.length) * 10) / 10;
 }
 
 /** Собирает итоговый SessionReport из ответа AI и локальных данных диалога. */

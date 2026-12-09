@@ -84,14 +84,27 @@ export type CriterionScore =
 
 export type CriterionScores = Record<EvaluationCriterion, CriterionScore>;
 
+export type EvaluationVerdict = 'strong' | 'good' | 'partial' | 'weak';
+
+export const VERDICT_LABELS: Record<EvaluationVerdict, string> = {
+  strong: 'Отличный ответ',
+  good: 'Верно по сути',
+  partial: 'Частично верно',
+  weak: 'Нужно подтянуть',
+};
+
 /**
  * Оценка одного ответа. Сохраняется в interview_messages.evaluation (jsonb).
  * Формат документирован и валидируется zod-схемой в features/ai.
  */
 export interface AnswerEvaluation {
   scores: CriterionScores;
+  /** Человеческий вердикт интервьюера (опционально для обратной совместимости со старыми записями). */
+  verdict?: EvaluationVerdict;
   strengths: string[];
   gaps: string[];
+  /** Как усилить ответ на собеседовании: термины и edge-cases, не снижающие оценку. */
+  nice_to_have?: string[];
   model_answer: string;
   follow_up_question: string | null;
 }

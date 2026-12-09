@@ -26,8 +26,10 @@ export const evaluationResponseSchema = z.object({
     practical_application: criterionScoreSchema,
     explanation_quality: criterionScoreSchema,
   }),
+  verdict: z.enum(['strong', 'good', 'partial', 'weak']).optional(),
   strengths: z.array(z.string()),
   gaps: z.array(z.string()),
+  nice_to_have: z.array(z.string()).optional(),
   model_answer: z.string(),
   follow_up_question: z.string().nullable(),
 });

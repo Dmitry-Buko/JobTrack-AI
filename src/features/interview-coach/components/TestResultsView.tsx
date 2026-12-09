@@ -4,13 +4,13 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { useGetMessagesQuery, useUpdateSessionReportMutation } from '../api/sessionsApi';
-import { computeOverallScore } from '@/features/ai/lib/report';
+import { computeEvaluationScore, computeOverallScore } from '@/features/ai/lib/report';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ListGroup } from '@/components/ui/ListGroup';
 import { Skeleton } from '@/components/ui/Skeleton';
-import type { AnswerEvaluation, InterviewMessage, InterviewSession } from '@/types/interview';
+import type { InterviewMessage, InterviewSession } from '@/types/interview';
 import { DIFFICULTY_LABELS } from '@/types/interview';
 import { SKIP_ANSWER_TEXT } from '../lib/constants';
 import { WEAK_SUBTOPIC_THRESHOLD, subtopicLabel } from '../lib/subtopics';
@@ -29,15 +29,6 @@ interface QuestionPair {
 
 type PairTone = 'success' | 'warning' | 'danger' | 'neutral';
 
-function averageScore(evaluation: AnswerEvaluation | null): number | null {
-  if (!evaluation) return null;
-  const numeric = Object.values(evaluation.scores)
-    .map((score) => ('score' in score ? score.score : null))
-    .filter((score): score is 1 | 2 | 3 | 4 | 5 => score !== null);
-  if (numeric.length === 0) return null;
-  return Math.round((numeric.reduce((sum, score) => sum + score, 0) / numeric.length) * 10) / 10;
-}
-
 /** Метка результата строки: Верно / Частично / Есть ошибки / Пропущен и т.д. */
 function pairStatus(
   pair: QuestionPair,
@@ -50,10 +41,10 @@ function pairStatus(
   }
   const evaluation = pair.answer.evaluation;
   if (!evaluation || 'skipped' in evaluation) return { label: 'Оцениваем…', tone: 'neutral', score: null };
-  const average = averageScore(evaluation);
+  const average = computeEvaluationScore(evaluation);
   if (average == null) return { label: 'Недостаточно данных', tone: 'neutral', score: null };
-  if (average >= 4) return { label: 'Верно', tone: 'success', score: average };
-  if (average >= 3) return { label: 'Частично', tone: 'warning', score: average };
+  if (average >= 3.8) return { label: 'Верно', tone: 'success', score: average };
+  if (average >= 2.8) return { label: 'Частично', tone: 'warning', score: average };
   return { label: 'Есть ошибки', tone: 'danger', score: average };
 }
 
@@ -110,7 +101,7 @@ function computeWeakSubtopics(pairs: QuestionPair[]): string[] {
     if (!pair.answer) continue;
     const evaluation = pair.answer.evaluation;
     if (!evaluation || 'skipped' in evaluation) continue;
-    const average = averageScore(evaluation);
+    const average = computeEvaluationScore(evaluation);
     if (average == null) continue;
     const key = pair.question.subtopic;
     if (!key) continue;

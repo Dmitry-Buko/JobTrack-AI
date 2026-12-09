@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AnswerEvaluation, InterviewMessage } from '@/types/interview';
 
-import { averageByCriterion, computeOverallScore } from './report';
+import { averageByCriterion, computeEvaluationScore, computeOverallScore } from './report';
 
 function evaluationWith(scores: Array<number | 'insufficient'>): AnswerEvaluation {
   const keys = ['correctness', 'completeness', 'understanding', 'practical_application', 'explanation_quality'] as const;
@@ -51,6 +51,19 @@ describe('computeOverallScore', () => {
   it('возвращает null без числовых оценок', () => {
     expect(computeOverallScore([message('assistant'), message('user', { skipped: true })])).toBeNull();
     expect(computeOverallScore([])).toBeNull();
+  });
+});
+
+describe('computeEvaluationScore', () => {
+  it('даёт приоритет пониманию и корректности и не штрафует за insufficient_data', () => {
+    // correctness=5 (0.35), completeness=4 (0.15), understanding=5 (0.35),
+    // practical_application=insufficient_data (вес перераспределяется), explanation_quality=5 (0.10)
+    const evalNoPractice = evaluationWith([5, 4, 5, 'insufficient', 5]);
+    expect(computeEvaluationScore(evalNoPractice)).toBe(4.8);
+
+    // Если practical_application=2, но понимание и корректность=5, общий балл всё равно высокий (4.7)
+    const evalLowPractice = evaluationWith([5, 4, 5, 2, 5]);
+    expect(computeEvaluationScore(evalLowPractice)).toBe(4.7);
   });
 });
 
