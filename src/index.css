@@ -28,80 +28,88 @@
 
   /* Акцент: системный синий */
   --color-accent: #007aff;
-  --color-accent-hover: #0071e3;
+  --color-accent-hover: #0066d6;
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: rgba(0, 122, 255, 0.1);
+  --color-accent-soft: rgba(0, 122, 255, 0.16);
 
-  /* Семантические: заливка — яркий системный цвет, текст — доступный оттенок AA */
+  /* Семантические: более насыщенные плашки и тёмный читаемый текст (AA/AAA) */
   --color-danger: #ff3b30;
   --color-danger-hover: #e5342a;
-  --color-danger-strong: #d70015;
-  --color-danger-soft: rgba(255, 59, 48, 0.1);
-  --color-success: #34c759;
-  --color-success-strong: #248a3d;
-  --color-success-soft: rgba(52, 199, 89, 0.12);
-  --color-warning: #ff9500;
-  --color-warning-strong: #c93400;
-  --color-warning-soft: rgba(255, 149, 0, 0.12);
+  --color-danger-strong: #b40012;
+  --color-danger-soft: rgba(255, 59, 48, 0.18);
+  --color-success: #22c55e;
+  --color-success-strong: #14532d;
+  --color-success-soft: rgba(34, 197, 94, 0.26);
+  --color-warning: #f59e0b;
+  --color-warning-strong: #92400e;
+  --color-warning-soft: rgba(245, 158, 11, 0.28);
 
   /* Дополнительные статусы вакансий: индиго, жёлтый и нейтральный серый */
-  --color-indigo: #5856d6;
-  --color-indigo-soft: rgba(88, 86, 214, 0.12);
-  --color-yellow: #ffcc00;
-  --color-yellow-strong: #9a6a00;
-  --color-yellow-soft: rgba(255, 204, 0, 0.16);
-  --color-neutral: #8e8e93;
-  --color-neutral-strong: #6d6d72;
-  --color-neutral-soft: rgba(142, 142, 147, 0.14);
+  --color-indigo: #4338ca;
+  --color-indigo-soft: rgba(99, 102, 241, 0.22);
+  --color-yellow: #eab308;
+  --color-yellow-strong: #854d0e;
+  --color-yellow-soft: rgba(234, 179, 8, 0.26);
+  --color-neutral: #6b7280;
+  --color-neutral-strong: #374151;
+  --color-neutral-soft: rgba(107, 114, 128, 0.18);
 
-  /* Тени: поверхности отделяются фоном, а не рамкой */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 14px rgba(0, 0, 0, 0.04);
-  --shadow-pop: 0 6px 24px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-raised: 0 14px 44px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+  /* Тени и Liquid Glass поверхности */
+  --shadow-card: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+  --shadow-pop: 0 8px 28px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-raised: 0 16px 44px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+  --glass-bg: rgba(255, 255, 255, 0.84);
+  --glass-shell-bg: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(15, 23, 42, 0.04);
 }
 
 .dark {
-  --color-bg: #000000;
-  --color-surface: #1c1c1e;
-  --color-surface-muted: #2c2c2e;
-  --color-surface-raised: #2c2c2e;
+  --color-bg: #070b14;
+  --color-surface: #161b26;
+  --color-surface-muted: #222938;
+  --color-surface-raised: #1e2534;
 
-  --color-border: #38383a;
-  --color-separator: rgba(84, 84, 88, 0.65);
+  --color-border: #2e3748;
+  --color-separator: rgba(148, 163, 184, 0.22);
 
-  --color-text: #ffffff;
-  --color-muted: rgba(235, 235, 245, 0.6);
-  --color-subtle: rgba(235, 235, 245, 0.32);
-  --color-titanium: #98989f;
+  --color-text: #f8fafc;
+  --color-muted: rgba(226, 232, 240, 0.7);
+  --color-subtle: rgba(226, 232, 240, 0.4);
+  --color-titanium: #94a3b8;
 
-  --color-accent: #0a84ff;
-  --color-accent-hover: #409cff;
+  --color-accent: #3898ff;
+  --color-accent-hover: #60aeff;
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: rgba(10, 132, 255, 0.16);
+  --color-accent-soft: rgba(56, 152, 255, 0.22);
 
   --color-danger: #ff453a;
   --color-danger-hover: #ff665e;
-  --color-danger-strong: #ff6961;
-  --color-danger-soft: rgba(255, 69, 58, 0.16);
+  --color-danger-strong: #ff8a80;
+  --color-danger-soft: rgba(255, 69, 58, 0.24);
   --color-success: #30d158;
-  --color-success-strong: #30d158;
-  --color-success-soft: rgba(48, 209, 88, 0.16);
-  --color-warning: #ff9f0a;
-  --color-warning-strong: #ffb340;
-  --color-warning-soft: rgba(255, 159, 10, 0.16);
+  --color-success-strong: #6ee7b7;
+  --color-success-soft: rgba(48, 209, 88, 0.24);
+  --color-warning: #fbbf24;
+  --color-warning-strong: #fcd34d;
+  --color-warning-soft: rgba(251, 191, 36, 0.24);
 
-  --color-indigo: #5e5ce6;
-  --color-indigo-soft: rgba(94, 92, 230, 0.2);
-  --color-yellow: #ffd60a;
-  --color-yellow-strong: #ffd60a;
-  --color-yellow-soft: rgba(255, 214, 10, 0.16);
-  --color-neutral: #98989e;
-  --color-neutral-strong: #aeaeb2;
-  --color-neutral-soft: rgba(152, 152, 158, 0.18);
+  --color-indigo: #a5b4fc;
+  --color-indigo-soft: rgba(129, 140, 248, 0.26);
+  --color-yellow: #fde047;
+  --color-yellow-strong: #fef08a;
+  --color-yellow-soft: rgba(250, 204, 21, 0.24);
+  --color-neutral: #94a3b8;
+  --color-neutral-strong: #cbd5e1;
+  --color-neutral-soft: rgba(148, 163, 184, 0.22);
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
-  --shadow-pop: 0 6px 24px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-raised: 0 14px 44px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.32), 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 16px 44px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --glass-bg: rgba(22, 27, 38, 0.82);
+  --glass-shell-bg: rgba(17, 24, 39, 0.66);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
 
 @theme inline {
@@ -182,6 +190,30 @@
 
 @utility squircle {
   corner-shape: squircle;
+}
+
+/* Liquid Glass поверхности: плотная матовая подложка карточек + блик на грани */
+@utility glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--shadow-card);
+}
+
+@utility glass-shell {
+  background: var(--glass-shell-bg);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--shadow-pop);
+}
+
+@utility glass-pill-primary {
+  background: linear-gradient(180deg, #3399ff 0%, #007aff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 14px rgba(0, 122, 255, 0.32);
 }
 
 @utility tabular {
@@ -269,6 +301,20 @@
   body {
     @apply bg-bg text-text antialiased;
     min-height: 100vh;
+    background-image:
+      radial-gradient(at 12% 10%, rgba(56, 152, 255, 0.22) 0px, transparent 52%),
+      radial-gradient(at 88% 8%, rgba(56, 189, 248, 0.2) 0px, transparent 48%),
+      radial-gradient(at 78% 88%, rgba(99, 102, 241, 0.14) 0px, transparent 50%),
+      radial-gradient(at 10% 85%, rgba(14, 165, 233, 0.16) 0px, transparent 52%);
+    background-attachment: fixed;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(at 15% 12%, rgba(37, 99, 235, 0.24) 0px, transparent 50%),
+      radial-gradient(at 85% 10%, rgba(14, 165, 233, 0.18) 0px, transparent 48%),
+      radial-gradient(at 80% 88%, rgba(79, 70, 229, 0.2) 0px, transparent 52%),
+      radial-gradient(at 12% 85%, rgba(2, 132, 199, 0.16) 0px, transparent 50%);
   }
 
   h1 {

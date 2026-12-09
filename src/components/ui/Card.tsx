@@ -2,11 +2,11 @@ import type { HTMLAttributes, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-/** Карточка в духе iOS: белая поверхность на сгруппированном фоне, без рамки. */
+/** Карточка Liquid Glass: плотная матовая подложка (84%) с оптическим бликом по контуру. */
 export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('squircle rounded-card bg-surface shadow-card', className)}
+      className={cn('squircle glass-card rounded-card', className)}
       {...rest}
     />
   );

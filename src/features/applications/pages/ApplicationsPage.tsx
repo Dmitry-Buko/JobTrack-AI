@@ -1,6 +1,6 @@
 import { Briefcase } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -54,9 +54,32 @@ export function ApplicationsPage() {
   const [deleteApplication] = useDeleteApplicationMutation();
   const toast = useToast();
 
-  const [filters, setFilters] = useState<ApplicationFilters>(DEFAULT_FILTERS);
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
+  const initialDueParam = searchParams.get('due');
+  const initialDue =
+    initialDueParam === 'week' || initialDueParam === 'overdue' ? initialDueParam : 'all';
+
+  const [filters, setFilters] = useState<ApplicationFilters>({
+    ...DEFAULT_FILTERS,
+    search: initialQuery,
+    due: initialDue,
+  });
   const [sort, setSort] = useState<ApplicationSort>('updated_desc');
   const [view, setView] = useState<ApplicationsView>(loadView);
+
+  // Синхронизируем фильтры при переходе из глобального поиска или колокольчика в шапке.
+  useEffect(() => {
+    const q = searchParams.get('q');
+    const due = searchParams.get('due');
+    if (q !== null || due !== null) {
+      setFilters((current) => ({
+        ...current,
+        ...(q !== null ? { search: q } : {}),
+        ...(due === 'week' || due === 'overdue' || due === 'all' ? { due } : {}),
+      }));
+    }
+  }, [searchParams]);
 
   const visibleApplications = useMemo(
     () => sortApplications(filterApplications(applications, filters), sort),

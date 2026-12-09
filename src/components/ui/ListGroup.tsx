@@ -7,8 +7,8 @@ export function ListGroup({ className, ...rest }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       className={cn(
-        'squircle overflow-hidden rounded-card bg-surface shadow-card',
-        '[&>*+*]:border-t [&>*+*]:border-separator',
+        'squircle glass-card overflow-hidden rounded-card',
+        '[&>*+*]:border-t [&>*+*]:border-separator/70',
         className,
       )}
       {...rest}
