@@ -42,7 +42,7 @@ export function ApplicationsToolbar({
   onViewChange,
 }: ApplicationsToolbarProps) {
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-end 2xl:justify-between">
       <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input
           type="search"

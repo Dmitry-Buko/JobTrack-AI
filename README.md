@@ -18,7 +18,7 @@
 
 ## Стек
 
-React 19 + TypeScript (strict) + Vite · React Router · Redux Toolkit + RTK Query · Tailwind CSS v4 · React Hook Form + Zod · Lucide · dnd-kit · Vitest + React Testing Library · Supabase (Auth, PostgreSQL, RLS, Edge Functions) · Google Gemini (generateContent + Live API через WebSocket).
+React 19 + TypeScript (strict) + Vite · React Router · Redux Toolkit + RTK Query · Tailwind CSS v4 · React Hook Form + Zod · Lucide · react-dnd · Vitest + React Testing Library · Supabase (Auth, PostgreSQL, RLS, Edge Functions) · Google Gemini (generateContent + Live API через WebSocket).
 
 ## Быстрый старт
 

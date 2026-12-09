@@ -1,17 +1,7 @@
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import { restrictToHorizontalAxis } from '@dnd-kit/modifiers';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CalendarClock, Check, GripVertical, Pencil, User, X } from 'lucide-react';
 import { useState } from 'react';
+import { DndProvider, useDrag, useDrop } from 'react-dnd';
+import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
@@ -32,6 +22,13 @@ import {
 
 import { PriorityBadge } from './PriorityBadge';
 import { StatusMenu } from './StatusMenu';
+
+const KANBAN_CARD_TYPE = 'APPLICATION_CARD';
+
+interface DragCardItem {
+  id: string;
+  status: ApplicationStatus;
+}
 
 export interface KanbanBoardProps {
   applications: Application[];
@@ -65,11 +62,17 @@ function KanbanCard({ application, onUpdate, statusDisabled }: KanbanCardProps) 
   const [nextActionAt, setNextActionAt] = useState(application.next_action_at?.slice(0, 10) ?? '');
   const [notes, setNotes] = useState(application.notes ?? '');
 
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: application.id,
-    data: { status: application.status },
-    disabled: editing,
-  });
+  const [{ isDragging }, dragRef] = useDrag<DragCardItem, void, { isDragging: boolean }>(
+    () => ({
+      type: KANBAN_CARD_TYPE,
+      item: { id: application.id, status: application.status },
+      canDrag: !editing,
+      collect: (monitor) => ({
+        isDragging: monitor.isDragging(),
+      }),
+    }),
+    [application.id, application.status, editing],
+  );
 
   const openEditor = () => {
     setPosition(application.position);
@@ -111,7 +114,7 @@ function KanbanCard({ application, onUpdate, statusDisabled }: KanbanCardProps) 
 
   if (editing) {
     return (
-      <div ref={setNodeRef} className="squircle rounded-[16px] bg-surface p-3 shadow-pop ring-1 ring-accent/30">
+      <div className="squircle glass-card rounded-[16px] p-3 shadow-pop ring-1 ring-accent/40">
         <form onSubmit={(e) => void handleSave(e)} className="space-y-2">
           <input
             type="text"
@@ -230,103 +233,90 @@ function KanbanCard({ application, onUpdate, statusDisabled }: KanbanCardProps) 
 
   return (
     <div
-      ref={setNodeRef}
-      style={
-        transform
-          ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 20 }
-          : undefined
-      }
+      ref={(node) => {
+        dragRef(node);
+      }}
       className={cn(
-        'transition duration-200 ease-[var(--ease-ios)]',
-        isDragging && 'relative scale-[1.03]',
+        'squircle glass-card cursor-grab space-y-2.5 rounded-[16px] p-3.5',
+        'transition duration-200 ease-[var(--ease-ios)] active:cursor-grabbing',
+        isDragging ? 'scale-[0.98] opacity-45 ring-2 ring-accent/50' : 'hover:shadow-pop',
       )}
     >
-      <div
-        className={cn(
-          'squircle relative rounded-[16px] bg-surface p-3 pl-9',
-          isDragging ? 'shadow-raised' : 'shadow-card',
-        )}
-      >
-        {/* Ручка перетаскивания — touch-none защищает drag-жест от скролла на мобильных */}
-        <button
-          type="button"
-          className="touch-none absolute left-1.5 top-2 cursor-grab rounded p-1 text-muted/70 transition-colors hover:text-text active:cursor-grabbing"
-          aria-label={`Перетащить вакансию «${application.position}» в другую колонку`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical className="size-4" strokeWidth={1.75} aria-hidden />
-        </button>
-
-        <Link
-          to={`/applications/${application.id}`}
-          className="absolute inset-0 rounded-[16px]"
-          aria-label={`Открыть вакансию: ${application.company} — ${application.position}`}
-        />
-
-        <div className="pointer-events-none flex flex-col gap-1.5 pr-14">
-          <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-text">
-            {application.position}
-          </h3>
-          <p className="truncate text-[13px] text-muted">{application.company}</p>
-          {(application.recruiter_name || application.source_channel) && (
-            <p className="flex items-center gap-1 truncate text-[12px] text-muted">
-              <User className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
-              <span className="truncate">
-                {[
-                  application.recruiter_name,
-                  application.source_channel ? SOURCE_CHANNEL_LABELS[application.source_channel] : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </p>
-          )}
-          {(application.salary_min != null || application.salary_max != null) && (
-            <p className="tabular text-[13px] text-muted">
-              {formatSalaryRange(application.salary_min, application.salary_max)}
-            </p>
-          )}
-          {application.notes && (
-            <p className="line-clamp-2 text-[12px] leading-snug text-muted/90">
-              {application.notes}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <PriorityBadge priority={application.priority} />
-            {application.next_action_at && (
-              <span
-                className={`inline-flex items-center gap-1 text-[12px] font-medium ${
-                  isOverdue(application.next_action_at) ? 'text-danger-strong' : 'text-warning-strong'
-                }`}
-              >
-                <CalendarClock className="size-3" strokeWidth={1.75} aria-hidden />
-                {formatDueDate(application.next_action_at)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="pointer-events-auto absolute right-2 top-2 z-10 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={openEditor}
-            title="Редактировать карточку"
-            aria-label={`Редактировать вакансию ${application.company} — ${application.position}`}
-            className="flex size-7 items-center justify-center rounded-full text-muted transition hover:bg-surface-muted hover:text-text"
-          >
-            <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden />
-          </button>
+      {/* Отдельная верхняя строка: ручка + статус + редактирование — никогда не перекрывает заголовок */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <GripVertical
+            className="size-4 shrink-0 text-muted/70"
+            strokeWidth={1.75}
+            aria-hidden
+          />
           <StatusMenu
             value={application.status}
             onChange={(status) => void onUpdate({ status })}
             disabled={statusDisabled}
             size="sm"
-            align="right"
+            align="left"
             label={`Статус вакансии ${application.company}: изменить`}
           />
         </div>
+        <button
+          type="button"
+          onClick={openEditor}
+          title="Редактировать карточку"
+          aria-label={`Редактировать вакансию ${application.company} — ${application.position}`}
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-muted hover:text-text"
+        >
+          <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden />
+        </button>
       </div>
+
+      {/* Основной контент карточки без перекрытий */}
+      <Link
+        to={`/applications/${application.id}`}
+        className="block space-y-1.5 rounded-lg outline-none transition hover:opacity-90"
+        aria-label={`Открыть вакансию: ${application.company} — ${application.position}`}
+      >
+        <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-text">
+          {application.position}
+        </h3>
+        <p className="truncate text-[13px] text-muted">{application.company}</p>
+        {(application.recruiter_name || application.source_channel) && (
+          <p className="flex items-center gap-1 truncate text-[12px] text-muted">
+            <User className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="truncate">
+              {[
+                application.recruiter_name,
+                application.source_channel ? SOURCE_CHANNEL_LABELS[application.source_channel] : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </p>
+        )}
+        {(application.salary_min != null || application.salary_max != null) && (
+          <p className="tabular text-[13px] text-muted">
+            {formatSalaryRange(application.salary_min, application.salary_max)}
+          </p>
+        )}
+        {application.notes && (
+          <p className="line-clamp-2 text-[12px] leading-snug text-muted/90">
+            {application.notes}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <PriorityBadge priority={application.priority} />
+          {application.next_action_at && (
+            <span
+              className={`inline-flex items-center gap-1 text-[12px] font-medium ${
+                isOverdue(application.next_action_at) ? 'text-danger-strong' : 'text-warning-strong'
+              }`}
+            >
+              <CalendarClock className="size-3" strokeWidth={1.75} aria-hidden />
+              {formatDueDate(application.next_action_at)}
+            </span>
+          )}
+        </div>
+      </Link>
     </div>
   );
 }
@@ -335,22 +325,49 @@ function KanbanColumn({
   status,
   applications,
   onUpdate,
+  onDropCard,
   statusDisabled,
 }: {
   status: ApplicationStatus;
   applications: Application[];
   onUpdate: (application: Application, changes: ApplicationUpdate) => Promise<void> | void;
+  onDropCard: (applicationId: string, targetStatus: ApplicationStatus) => void;
   statusDisabled?: boolean;
 }) {
   const meta = APPLICATION_STATUS_META[status];
-  const { setNodeRef, isOver } = useDroppable({ id: status });
+
+  const [{ isOver, canDrop }, dropRef] = useDrop<
+    DragCardItem,
+    void,
+    { isOver: boolean; canDrop: boolean }
+  >(
+    () => ({
+      accept: KANBAN_CARD_TYPE,
+      canDrop: (item) => item.status !== status,
+      drop: (item) => {
+        if (item.status !== status) {
+          onDropCard(item.id, status);
+        }
+      },
+      collect: (monitor) => ({
+        isOver: monitor.isOver(),
+        canDrop: monitor.canDrop(),
+      }),
+    }),
+    [status, onDropCard],
+  );
 
   return (
     <section
+      ref={(node) => {
+        dropRef(node);
+      }}
       aria-label={`${meta.label} (${applications.length})`}
       className={cn(
-        'flex w-72 shrink-0 flex-col gap-2.5 rounded-card p-2.5 transition duration-200 ease-[var(--ease-ios)]',
-        isOver ? 'bg-accent-soft ring-1 ring-accent/40' : 'bg-black/[0.035] dark:bg-white/[0.045]',
+        'flex w-[300px] shrink-0 flex-col gap-2.5 rounded-card p-2.5 transition duration-200 ease-[var(--ease-ios)]',
+        isOver && canDrop
+          ? 'bg-accent-soft/80 ring-2 ring-accent/50'
+          : 'bg-black/[0.045] ring-1 ring-black/[0.04] dark:bg-white/[0.045] dark:ring-white/[0.06]',
       )}
     >
       <header className="flex items-center justify-between gap-2 px-1.5 pt-1">
@@ -358,11 +375,11 @@ function KanbanColumn({
           <span className={cn('size-2 rounded-full', meta.dotClass)} aria-hidden />
           {meta.label}
         </span>
-        <span className="tabular rounded-full bg-surface px-2 py-0.5 text-[12px] font-semibold text-muted">
+        <span className="tabular rounded-full bg-surface/90 px-2 py-0.5 text-[12px] font-semibold text-muted">
           {applications.length}
         </span>
       </header>
-      <div ref={setNodeRef} className="flex min-h-16 flex-col gap-2">
+      <div className="flex min-h-24 flex-col gap-2.5">
         {applications.map((application) => (
           <KanbanCard
             key={application.id}
@@ -373,7 +390,7 @@ function KanbanColumn({
         ))}
         {applications.length === 0 && (
           <p className="rounded-[16px] px-3 py-6 text-center text-[13px] text-muted">
-            Пусто — перетащите карточку сюда
+            {isOver && canDrop ? 'Отпустите, чтобы переместить сюда' : 'Пусто — перетащите карточку сюда'}
           </p>
         )}
       </div>
@@ -382,32 +399,18 @@ function KanbanColumn({
 }
 
 /**
- * Kanban-доска: 7 колонок статусов, перетаскивание за ручку слева
+ * Kanban-доска на react-dnd: 7 колонок статусов, перетаскивание карточек между колонками
  * и ручное редактирование любой карточки прямо на доске.
  */
 export function KanbanBoard({ applications, onUpdate, statusDisabled }: KanbanBoardProps) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const applicationId = String(event.active.id);
-    const targetStatus = event.over?.id;
-    if (!targetStatus) return;
-
+  const handleDropCard = (applicationId: string, targetStatus: ApplicationStatus) => {
     const application = applications.find((item) => item.id === applicationId);
     if (!application || application.status === targetStatus) return;
-
-    void onUpdate(application, { status: targetStatus as ApplicationStatus });
+    void onUpdate(application, { status: targetStatus });
   };
 
   return (
-    <DndContext
-      sensors={sensors}
-      modifiers={[restrictToHorizontalAxis]}
-      onDragEnd={handleDragEnd}
-    >
+    <DndProvider backend={HTML5Backend}>
       <div className="overflow-x-auto pb-2" role="region" aria-label="Kanban-доска вакансий по статусам">
         <div className="flex w-max gap-3 px-0.5 pb-2">
           {APPLICATION_STATUSES.map((status) => (
@@ -416,11 +419,12 @@ export function KanbanBoard({ applications, onUpdate, statusDisabled }: KanbanBo
               status={status}
               applications={applications.filter((item) => item.status === status)}
               onUpdate={onUpdate}
+              onDropCard={handleDropCard}
               statusDisabled={statusDisabled}
             />
           ))}
         </div>
       </div>
-    </DndContext>
+    </DndProvider>
   );
 }
