@@ -133,6 +133,22 @@ export function BoardPreviewSvg({ elements, accentDot }: BoardPreviewSvgProps) {
               />
             );
           }
+          if (el.type === 'image') {
+            return (
+              <rect
+                key={el.id}
+                x={el.x}
+                y={el.y}
+                width={el.width}
+                height={el.height}
+                rx={10}
+                fill="#e2e8f0"
+                stroke={accentDot}
+                strokeOpacity={0.6}
+                strokeWidth={2}
+              />
+            );
+          }
           return (
             <rect
               key={el.id}

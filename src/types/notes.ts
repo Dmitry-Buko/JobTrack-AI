@@ -119,13 +119,24 @@ export interface PathElement extends BaseBoardElement {
   opacity: number;
 }
 
+export interface ImageElement extends BaseBoardElement {
+  type: 'image';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  src: string;
+  alt?: string;
+}
+
 export type BoardElement =
   | StickyElement
   | TextElement
   | CodeElement
   | ShapeElement
   | ArrowElement
-  | PathElement;
+  | PathElement
+  | ImageElement;
 
 export interface BoardViewport {
   x: number;

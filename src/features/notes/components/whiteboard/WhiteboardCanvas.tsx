@@ -565,7 +565,10 @@ export function WhiteboardCanvas({
     .sort((a, b) => a.zIndex - b.zIndex);
   const htmlElements = allElements.filter(
     (el): el is HtmlBoardElement =>
-      el.type === 'sticky' || el.type === 'text' || el.type === 'code',
+      el.type === 'sticky' ||
+      el.type === 'text' ||
+      el.type === 'code' ||
+      el.type === 'image',
   );
 
   const selectedElement = selectedId

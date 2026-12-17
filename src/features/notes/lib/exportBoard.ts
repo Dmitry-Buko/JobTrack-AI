@@ -96,6 +96,10 @@ export function buildBoardSvg(elements: BoardElement[], isDark: boolean): string
           `<text x="${el.x + 14}" y="${el.y + 24}" font-size="12" font-weight="600" font-family="Inter, system-ui, sans-serif" fill="#94a3b8">${escapeXml(el.title || el.language.toUpperCase())}</text>` +
           renderMultilineText(el.code, el.x + 14, el.y + 38, 12.5, '#e2e8f0', 'ui-monospace, SFMono-Regular, monospace'),
       );
+    } else if (el.type === 'image') {
+      parts.push(
+        `<image href="${escapeXml(el.src)}" x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" preserveAspectRatio="xMidYMid meet" />`,
+      );
     }
   }
 

@@ -12,8 +12,9 @@ import {
   Redo2,
   Scan,
   Undo2,
+  Upload,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { useTheme } from '@/components/theme/ThemeProvider';
@@ -30,7 +31,11 @@ import { WhiteboardCanvas } from '../components/whiteboard/WhiteboardCanvas';
 import { WhiteboardToolbar } from '../components/whiteboard/WhiteboardToolbar';
 import { useWhiteboardState, type SaveStatus } from '../hooks/useWhiteboardState';
 import { downloadBoardSvg } from '../lib/exportBoard';
-import { clampZoom, computeFitViewport, zoomAtPoint } from '../lib/geometry';
+import { clampZoom, computeFitViewport, screenToWorld, zoomAtPoint } from '../lib/geometry';
+import {
+  fileToImageElement,
+  importMsWhiteboardFile,
+} from '../lib/msWhiteboardImport';
 import { BOARD_ACCENT_STYLES } from '../lib/presets';
 
 const SHORTCUT_TO_TOOL: Record<string, BoardTool> = {
@@ -88,12 +93,110 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
 
   const state = useWhiteboardState(board);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [spacePressed, setSpacePressed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [titleDraft, setTitleDraft] = useState(board.title);
   const [editingTitle, setEditingTitle] = useState(false);
+
+  const getViewportCenterWorld = useCallback(() => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const w = rect?.width ?? 800;
+    const h = rect?.height ?? 600;
+    return screenToWorld(
+      (rect?.left ?? 0) + w / 2,
+      (rect?.top ?? 0) + h / 2,
+      rect ?? { left: 0, top: 0 },
+      state.viewport,
+    );
+  }, [state.viewport]);
+
+  const handleImportFile = useCallback(
+    async (file: File) => {
+      setIsImporting(true);
+      try {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.zip') || lower.endsWith('.html') || lower.endsWith('.htm')) {
+          const result = await importMsWhiteboardFile(
+            file,
+            state.nextZIndex(state.elements),
+          );
+          if (result.elements.length === 0) {
+            toast.info('В файле не найдено элементов Microsoft Whiteboard');
+            return;
+          }
+          const combined = [...state.elements, ...result.elements];
+          state.commitElements(() => combined);
+          const rect = canvasRef.current?.getBoundingClientRect();
+          state.setViewport(
+            computeFitViewport(combined, rect?.width ?? 1000, rect?.height ?? 700),
+          );
+          toast.success(
+            `Импортировано ${result.elements.length} элементов (текст: ${result.counts.text}, картинки: ${result.counts.image}, фигуры: ${result.counts.shape}, штрихи: ${result.counts.ink})`,
+          );
+        } else if (file.type.startsWith('image/')) {
+          const center = getViewportCenterWorld();
+          const imgEl = await fileToImageElement(
+            file,
+            center.x,
+            center.y,
+            state.nextZIndex(state.elements),
+          );
+          state.addElement(imgEl, true);
+          toast.success('Изображение добавлено на доску');
+        } else {
+          toast.error('Поддерживаются файлы .zip / .html из MS Whiteboard и изображения');
+        }
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : 'Не удалось импортировать файл',
+        );
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    [state, toast, getViewportCenterWorld],
+  );
+
+  const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) {
+      void handleImportFile(file);
+    }
+  };
+
+  // Вставка изображений из буфера обмена (Ctrl+V)
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            event.preventDefault();
+            void handleImportFile(file);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [handleImportFile]);
 
   useEffect(() => {
     setTitleDraft(board.title);
@@ -286,6 +389,32 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
         </div>
 
         <div className="glass-shell pointer-events-auto flex items-center gap-1 rounded-full px-2 py-1.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".zip,.html,.htm,image/*"
+            onChange={handleFileInputChange}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            disabled={isImporting}
+            onClick={() => fileInputRef.current?.click()}
+            title="Импорт из MS Whiteboard (.zip / .html) или картинка"
+            aria-label="Импорт из MS Whiteboard или картинка"
+            className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold text-accent transition hover:bg-accent-soft disabled:opacity-50"
+          >
+            {isImporting ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Upload className="size-3.5" aria-hidden />
+            )}
+            <span className="hidden sm:inline">Импорт</span>
+          </button>
+
+          <div className="h-4 w-px bg-separator/60" aria-hidden />
+
           <button
             type="button"
             onClick={() => {

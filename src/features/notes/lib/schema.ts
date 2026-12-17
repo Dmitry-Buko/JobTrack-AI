@@ -90,6 +90,18 @@ const pathElementSchema = z.object({
   zIndex: z.number().finite(),
 });
 
+const imageElementSchema = z.object({
+  id: z.string().min(1),
+  type: z.literal('image'),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  src: z.string().min(1),
+  alt: z.string().optional(),
+  zIndex: z.number().finite(),
+});
+
 export const boardElementSchema = z.discriminatedUnion('type', [
   stickyElementSchema,
   textElementSchema,
@@ -97,6 +109,7 @@ export const boardElementSchema = z.discriminatedUnion('type', [
   shapeElementSchema,
   arrowElementSchema,
   pathElementSchema,
+  imageElementSchema,
 ]);
 
 export const boardViewportSchema = z.object({

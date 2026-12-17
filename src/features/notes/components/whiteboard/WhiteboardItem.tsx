@@ -6,13 +6,14 @@ import {
   CODE_LANGUAGES,
   type CodeElement,
   type CodeLanguage,
+  type ImageElement,
   type StickyElement,
   type TextElement,
 } from '@/types/notes';
 
 import { CODE_LANGUAGE_LABELS, STICKY_COLOR_STYLES } from '../../lib/presets';
 
-export type HtmlBoardElement = StickyElement | TextElement | CodeElement;
+export type HtmlBoardElement = StickyElement | TextElement | CodeElement | ImageElement;
 
 export type ResizeHandle = 'nw' | 'ne' | 'sw' | 'se';
 
@@ -236,6 +237,17 @@ export function WhiteboardItem({
               'h-full w-full flex-1 resize-none bg-transparent p-3 font-mono text-[12.5px] leading-relaxed text-slate-100 outline-none placeholder:text-slate-500',
               !editing && 'pointer-events-none select-none',
             )}
+          />
+        </div>
+      )}
+
+      {element.type === 'image' && (
+        <div className="h-full w-full overflow-hidden rounded-xl border border-separator/40 bg-white/95 shadow-card dark:bg-slate-900/90">
+          <img
+            src={element.src}
+            alt={element.alt ?? 'Изображение на доске'}
+            draggable={false}
+            className="h-full w-full object-contain pointer-events-none"
           />
         </div>
       )}
