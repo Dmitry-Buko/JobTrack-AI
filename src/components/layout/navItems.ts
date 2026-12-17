@@ -1,4 +1,11 @@
-import { Briefcase, Compass, GraduationCap, History, LayoutDashboard } from 'lucide-react';
+import {
+  Briefcase,
+  Compass,
+  GraduationCap,
+  History,
+  LayoutDashboard,
+  NotebookPen,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface NavItem {
@@ -13,5 +20,6 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/applications', label: 'Вакансии', icon: Briefcase },
   { to: '/market', label: 'Поиск вакансий', icon: Compass },
   { to: '/interview-coach', label: 'Тренажёр', icon: GraduationCap },
+  { to: '/notes', label: 'Заметки', icon: NotebookPen },
   { to: '/history', label: 'История', icon: History },
 ];

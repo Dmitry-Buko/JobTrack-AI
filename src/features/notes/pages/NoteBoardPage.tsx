@@ -1,0 +1,519 @@
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  Download,
+  Eraser,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  Redo2,
+  Scan,
+  Undo2,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+import { useTheme } from '@/components/theme/ThemeProvider';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { PageLoader } from '@/components/ui/PageLoader';
+import { useToast } from '@/components/ui/Toast';
+import { cn } from '@/lib/utils';
+import type { BoardTool, NoteBoard } from '@/types/notes';
+
+import { useGetBoardQuery, useUpdateBoardMetaMutation } from '../api/notesApi';
+import { WhiteboardCanvas } from '../components/whiteboard/WhiteboardCanvas';
+import { WhiteboardToolbar } from '../components/whiteboard/WhiteboardToolbar';
+import { useWhiteboardState, type SaveStatus } from '../hooks/useWhiteboardState';
+import { downloadBoardSvg } from '../lib/exportBoard';
+import { clampZoom, computeFitViewport, zoomAtPoint } from '../lib/geometry';
+import { BOARD_ACCENT_STYLES } from '../lib/presets';
+
+const SHORTCUT_TO_TOOL: Record<string, BoardTool> = {
+  v: 'select',
+  h: 'hand',
+  p: 'pen',
+  m: 'highlighter',
+  e: 'eraser',
+  s: 'sticky',
+  t: 'text',
+  c: 'code',
+  r: 'shape',
+  a: 'arrow',
+};
+
+function SaveIndicator({
+  status,
+  onRetry,
+}: {
+  status: SaveStatus;
+  onRetry: () => void;
+}) {
+  if (status === 'saving' || status === 'dirty') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted">
+        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+        <span className="hidden sm:inline">Сохранение...</span>
+      </span>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[12px] font-medium text-danger-strong transition hover:brightness-95"
+      >
+        <AlertCircle className="size-3.5" aria-hidden />
+        Повторить
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-success-strong">
+      <Check className="size-3.5" aria-hidden />
+      <span className="hidden sm:inline">Сохранено</span>
+    </span>
+  );
+}
+
+function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
+  const { theme } = useTheme();
+  const toast = useToast();
+  const [updateBoardMeta] = useUpdateBoardMetaMutation();
+
+  const state = useWhiteboardState(board);
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  const [spacePressed, setSpacePressed] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(board.title);
+  const [editingTitle, setEditingTitle] = useState(false);
+
+  useEffect(() => {
+    setTitleDraft(board.title);
+  }, [board.title]);
+
+  const handleSaveTitle = async () => {
+    setEditingTitle(false);
+    const trimmed = titleDraft.trim();
+    if (!trimmed || trimmed === board.title) {
+      setTitleDraft(board.title);
+      return;
+    }
+    try {
+      await updateBoardMeta({ id: board.id, changes: { title: trimmed } }).unwrap();
+    } catch {
+      setTitleDraft(board.title);
+      toast.error('Не удалось переименовать доску');
+    }
+  };
+
+  const handleZoomStep = useCallback(
+    (delta: number) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const cx = (rect?.width ?? 800) / 2;
+      const cy = (rect?.height ?? 600) / 2;
+      state.setViewport((prev) =>
+        zoomAtPoint(prev, clampZoom(prev.zoom + delta), cx, cy),
+      );
+    },
+    [state],
+  );
+
+  const handleFitContent = useCallback(() => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const w = rect?.width ?? 800;
+    const h = rect?.height ?? 600;
+    state.setViewport(computeFitViewport(state.elements, w, h));
+  }, [state]);
+
+  // Горячие клавиши доски
+  useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target.isContentEditable
+      );
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        setSpacePressed(true);
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      const ctrlOrMeta = event.ctrlKey || event.metaKey;
+
+      if (ctrlOrMeta && key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          state.redo();
+        } else {
+          state.undo();
+        }
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'y') {
+        event.preventDefault();
+        state.redo();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 's') {
+        event.preventDefault();
+        void state.flushSave();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'd' && state.selectedId) {
+        event.preventDefault();
+        state.duplicateElement(state.selectedId);
+        return;
+      }
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (state.selectedId) {
+          event.preventDefault();
+          state.deleteElement(state.selectedId);
+        }
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        state.setSelectedId(null);
+        state.setEditingId(null);
+        if (isFullscreen) setIsFullscreen(false);
+        return;
+      }
+
+      if (!ctrlOrMeta && !event.altKey && SHORTCUT_TO_TOOL[key]) {
+        state.setTool(SHORTCUT_TO_TOOL[key]);
+      }
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === 'Space') {
+        setSpacePressed(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [state, isFullscreen]);
+
+  const accent = BOARD_ACCENT_STYLES[board.color] ?? BOARD_ACCENT_STYLES.blue;
+
+  return (
+    <div
+      className={cn(
+        'relative flex flex-col overflow-hidden',
+        isFullscreen
+          ? 'fixed inset-0 z-50 bg-bg'
+          : 'h-[calc(100dvh-56px)] lg:h-[100dvh]',
+      )}
+    >
+      {/* Верхняя плавающая панель */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-2">
+        <div className="glass-shell pointer-events-auto flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1.5">
+          <Link
+            to="/notes"
+            aria-label="Назад к темам"
+            title="Назад к темам"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+          </Link>
+
+          <span
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: accent.dot }}
+            aria-hidden
+          />
+
+          {editingTitle && !board.is_preset ? (
+            <input
+              autoFocus
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => void handleSaveTitle()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleSaveTitle();
+                if (e.key === 'Escape') {
+                  setTitleDraft(board.title);
+                  setEditingTitle(false);
+                }
+              }}
+              className="w-40 rounded-lg bg-surface-muted px-2 py-0.5 text-[14px] font-semibold text-text outline-none ring-2 ring-accent/60 sm:w-56"
+            />
+          ) : (
+            <button
+              type="button"
+              disabled={board.is_preset}
+              onClick={() => {
+                if (!board.is_preset) setEditingTitle(true);
+              }}
+              title={board.is_preset ? board.title : 'Нажмите, чтобы переименовать'}
+              className="max-w-[160px] truncate text-[14px] font-semibold text-text sm:max-w-xs"
+            >
+              {board.title}
+            </button>
+          )}
+
+          <div className="mx-1 h-4 w-px bg-separator/60" aria-hidden />
+          <SaveIndicator
+            status={state.saveStatus}
+            onRetry={() => void state.flushSave()}
+          />
+        </div>
+
+        <div className="glass-shell pointer-events-auto flex items-center gap-1 rounded-full px-2 py-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              downloadBoardSvg(board.title, state.elements, theme === 'dark');
+              toast.success('Доска экспортирована в SVG');
+            }}
+            title="Экспорт в SVG"
+            aria-label="Экспорт в SVG"
+            className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+          >
+            <Download className="size-4" aria-hidden />
+          </button>
+
+          <button
+            type="button"
+            disabled={state.elements.length === 0}
+            onClick={() => setClearConfirmOpen(true)}
+            title="Очистить доску"
+            aria-label="Очистить доску"
+            className="flex size-8 items-center justify-center rounded-full text-danger-strong transition hover:bg-danger-soft disabled:opacity-35"
+          >
+            <Eraser className="size-4" aria-hidden />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((prev) => !prev)}
+            title={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}
+            aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}
+            className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="size-4" aria-hidden />
+            ) : (
+              <Maximize2 className="size-4" aria-hidden />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Подсказка на пустой доске */}
+      {state.elements.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div className="glass-card max-w-md rounded-card px-5 py-4 text-center">
+            <p className="text-[15px] font-semibold text-text">
+              Доска «{board.title}» пуста
+            </p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted">
+              Выберите инструмент внизу: добавьте стикер (<kbd className="font-mono">S</kbd>),
+              блок кода (<kbd className="font-mono">C</kbd>), фигуру (<kbd className="font-mono">R</kbd>)
+              или начните рисовать пером (<kbd className="font-mono">P</kbd>).
+              Для перемещения холста удерживайте <kbd className="font-mono">Space</kbd>.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Интерактивный бесконечный холст */}
+      <WhiteboardCanvas
+        containerRef={canvasRef}
+        elements={state.elements}
+        viewport={state.viewport}
+        tool={state.tool}
+        selectedId={state.selectedId}
+        editingId={state.editingId}
+        penColor={state.penColor}
+        highlighterColor={state.highlighterColor}
+        strokeWidth={state.strokeWidth}
+        stickyColor={state.stickyColor}
+        shapeKind={state.shapeKind}
+        spacePressed={spacePressed}
+        nextZIndex={state.nextZIndex}
+        onViewportChange={state.setViewport}
+        onSelect={state.setSelectedId}
+        onEdit={state.setEditingId}
+        onToolChange={state.setTool}
+        onAddElement={state.addElement}
+        onUpdateElement={state.updateElement}
+        onPreviewElements={state.previewElements}
+        onSnapshotHistory={state.snapshotHistory}
+      />
+
+      {/* Левый нижний блок: Undo / Redo */}
+      <div className="glass-shell pointer-events-auto absolute bottom-20 left-3 z-20 flex items-center gap-1 rounded-full px-1.5 py-1 sm:bottom-4">
+        <button
+          type="button"
+          disabled={!state.canUndo}
+          onClick={state.undo}
+          title="Отменить (Ctrl+Z)"
+          aria-label="Отменить"
+          className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] disabled:opacity-35 dark:hover:bg-white/[0.08]"
+        >
+          <Undo2 className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          disabled={!state.canRedo}
+          onClick={state.redo}
+          title="Повторить (Ctrl+Shift+Z)"
+          aria-label="Повторить"
+          className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] disabled:opacity-35 dark:hover:bg-white/[0.08]"
+        >
+          <Redo2 className="size-4" aria-hidden />
+        </button>
+      </div>
+
+      {/* Правый нижний блок: управление зумом */}
+      <div className="glass-shell pointer-events-auto absolute bottom-20 right-3 z-20 flex items-center gap-1 rounded-full px-1.5 py-1 sm:bottom-4">
+        <button
+          type="button"
+          onClick={() => handleZoomStep(-0.15)}
+          title="Уменьшить"
+          aria-label="Уменьшить масштаб"
+          className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+        >
+          <Minus className="size-3.5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => state.setViewport({ x: 0, y: 0, zoom: 1 })}
+          title="Сбросить масштаб до 100%"
+          className="tabular min-w-[46px] rounded-full px-1.5 py-1 text-center text-[12px] font-semibold text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+        >
+          {Math.round(state.viewport.zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => handleZoomStep(0.15)}
+          title="Увеличить"
+          aria-label="Увеличить масштаб"
+          className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+        >
+          <Plus className="size-3.5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={handleFitContent}
+          title="Поместить всё на экран"
+          aria-label="Поместить всё на экран"
+          className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+        >
+          <Scan className="size-3.5" aria-hidden />
+        </button>
+      </div>
+
+      {/* Нижняя панель инструментов */}
+      <WhiteboardToolbar
+        tool={state.tool}
+        selectedElement={state.selectedElement}
+        penColor={state.penColor}
+        highlighterColor={state.highlighterColor}
+        strokeWidth={state.strokeWidth}
+        stickyColor={state.stickyColor}
+        shapeKind={state.shapeKind}
+        onToolChange={state.setTool}
+        onPenColorChange={state.setPenColor}
+        onHighlighterColorChange={state.setHighlighterColor}
+        onStrokeWidthChange={state.setStrokeWidth}
+        onStickyColorChange={state.setStickyColor}
+        onShapeKindChange={state.setShapeKind}
+        onUpdateSelected={(patch) => {
+          if (state.selectedId) {
+            state.updateElement(state.selectedId, patch, true);
+          }
+        }}
+        onDuplicateSelected={() => {
+          if (state.selectedId) state.duplicateElement(state.selectedId);
+        }}
+        onBringToFront={() => {
+          if (state.selectedId) state.bringToFront(state.selectedId);
+        }}
+        onDeleteSelected={() => {
+          if (state.selectedId) state.deleteElement(state.selectedId);
+        }}
+      />
+
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        title="Очистить доску?"
+        message="Все стикеры, рисунки, фигуры и блоки кода на этой доске будут удалены. Это действие можно отменить через Undo."
+        confirmLabel="Очистить"
+        danger
+        onConfirm={() => {
+          state.clearBoard();
+          setClearConfirmOpen(false);
+        }}
+        onCancel={() => setClearConfirmOpen(false)}
+      />
+    </div>
+  );
+}
+
+export function NoteBoardPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { data: board, isLoading, isError, refetch } = useGetBoardQuery(id ?? '', {
+    skip: !id,
+  });
+
+  if (isLoading) {
+    return <PageLoader />;
+  }
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <ErrorState
+          title="Не удалось загрузить доску"
+          message="Попробуйте повторить запрос или вернитесь к списку тем."
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!board) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-4 p-8 text-center">
+        <h2 className="text-[20px] font-semibold text-text">Доска не найдена</h2>
+        <p className="text-[14px] text-muted">
+          Возможно, она была удалена или у вас нет к ней доступа.
+        </p>
+        <Button variant="secondary" onClick={() => navigate('/notes')}>
+          Вернуться к заметкам
+        </Button>
+      </div>
+    );
+  }
+
+  return <NoteBoardWorkspace key={board.id} board={board} />;
+}

@@ -6,6 +6,7 @@ import { authReducer } from '@/features/auth/authSlice';
 import { applicationsApi } from '@/features/applications/api/applicationsApi';
 import { sessionsApi } from '@/features/interview-coach/api/sessionsApi';
 import { testSessionReducer } from '@/features/interview-coach/testSession/testSessionSlice';
+import { notesApi } from '@/features/notes/api/notesApi';
 import { profileApi } from '@/features/profile/api/profileApi';
 
 export const store = configureStore({
@@ -15,6 +16,7 @@ export const store = configureStore({
     [profileApi.reducerPath]: profileApi.reducer,
     [sessionsApi.reducerPath]: sessionsApi.reducer,
     [aiApi.reducerPath]: aiApi.reducer,
+    [notesApi.reducerPath]: notesApi.reducer,
     testSession: testSessionReducer,
   },
   middleware: (getDefaultMiddleware) =>
@@ -23,6 +25,7 @@ export const store = configureStore({
       profileApi.middleware,
       sessionsApi.middleware,
       aiApi.middleware,
+      notesApi.middleware,
     ),
 });
 

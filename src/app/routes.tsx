@@ -50,6 +50,12 @@ const InterviewSessionPage = lazy(() =>
 const HistoryPage = lazy(() =>
   import('@/features/history/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
 );
+const NotesPage = lazy(() =>
+  import('@/features/notes/pages/NotesPage').then((m) => ({ default: m.NotesPage })),
+);
+const NoteBoardPage = lazy(() =>
+  import('@/features/notes/pages/NoteBoardPage').then((m) => ({ default: m.NoteBoardPage })),
+);
 const ProfilePage = lazy(() =>
   import('@/features/profile/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
@@ -78,6 +84,8 @@ export function AppRoutes() {
             <Route path="/market" element={<JobMarketPage />} />
             <Route path="/interview-coach" element={<InterviewSetupPage />} />
             <Route path="/interview-coach/session/:id" element={<InterviewSessionPage />} />
+            <Route path="/notes" element={<NotesPage />} />
+            <Route path="/notes/:id" element={<NoteBoardPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>

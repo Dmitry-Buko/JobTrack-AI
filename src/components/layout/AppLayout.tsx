@@ -1,6 +1,6 @@
 import { Bell, LogOut, Search, User } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
 
 import { useAppSelector } from '@/app/hooks';
 import { useGetApplicationsQuery } from '@/features/applications/api/applicationsApi';
@@ -15,6 +15,7 @@ import { ThemeToggle } from './ThemeToggle';
 
 export function AppLayout() {
   const navigate = useNavigate();
+  const isFullBleedBoard = Boolean(useMatch('/notes/:id'));
   const email = useAppSelector((state) => state.auth.user?.email ?? null);
   const { data: applications = [] } = useGetApplicationsQuery();
   const [searchQuery, setSearchQuery] = useState('');
@@ -72,6 +73,7 @@ export function AppLayout() {
         </header>
 
         {/* Верхняя стеклянная панель на десктопе: поиск по компаниям/HR, уведомления и профиль */}
+        {!isFullBleedBoard && (
         <header className="mx-auto hidden w-full max-w-6xl items-center justify-end gap-2.5 px-8 pt-6 lg:flex">
           <form onSubmit={handleGlobalSearch} className="relative w-full max-w-xs">
             <Search
@@ -133,8 +135,15 @@ export function AppLayout() {
             {avatarInitial ?? <User className="size-[18px]" strokeWidth={1.75} aria-hidden />}
           </NavLink>
         </header>
+        )}
 
-        <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-5 lg:px-8 lg:pt-5">
+        <main
+          className={
+            isFullBleedBoard
+              ? 'w-full'
+              : 'mx-auto w-full max-w-6xl px-4 pb-12 pt-5 lg:px-8 lg:pt-5'
+          }
+        >
           <Outlet />
         </main>
       </div>
