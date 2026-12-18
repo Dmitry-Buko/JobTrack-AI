@@ -47,6 +47,11 @@ const InterviewSessionPage = lazy(() =>
     default: m.InterviewSessionPage,
   })),
 );
+const DailyPracticePage = lazy(() =>
+  import('@/features/daily-practice/pages/DailyPracticePage').then((m) => ({
+    default: m.DailyPracticePage,
+  })),
+);
 const HistoryPage = lazy(() =>
   import('@/features/history/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
 );
@@ -82,6 +87,7 @@ export function AppRoutes() {
             <Route path="/applications/:id" element={<ApplicationDetailPage />} />
             <Route path="/applications/:id/edit" element={<ApplicationFormPage mode="edit" />} />
             <Route path="/market" element={<JobMarketPage />} />
+            <Route path="/daily-practice" element={<DailyPracticePage />} />
             <Route path="/interview-coach" element={<InterviewSetupPage />} />
             <Route path="/interview-coach/session/:id" element={<InterviewSessionPage />} />
             <Route path="/notes" element={<NotesPage />} />

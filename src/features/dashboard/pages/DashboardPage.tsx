@@ -1,10 +1,13 @@
 import {
   Briefcase,
   CalendarClock,
+  CheckCircle2,
   ChevronRight,
+  Flame,
   GraduationCap,
   Play,
   TrendingUp,
+  Zap,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,6 +20,8 @@ import { PageLoader } from '@/components/ui/PageLoader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useGetApplicationsQuery } from '@/features/applications/api/applicationsApi';
 import { StatusBadge } from '@/features/applications/components/StatusBadge';
+import { useGetPracticeRunsQuery } from '@/features/daily-practice/api/dailyPracticeApi';
+import { computePracticeStats } from '@/features/daily-practice/lib/stats';
 import { useGetSessionsQuery } from '@/features/interview-coach/api/sessionsApi';
 import { ScoreRing } from '@/features/interview-coach/components/ScoreRing';
 import { cn, formatRelativeDate, localDateString, pluralize } from '@/lib/utils';
@@ -107,11 +112,13 @@ export function DashboardPage() {
     refetch: refetchApplications,
   } = useGetApplicationsQuery();
   const { data: sessions = [] } = useGetSessionsQuery();
+  const { data: practiceRuns = [] } = useGetPracticeRunsQuery();
 
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>('all');
   const [listView, setListView] = useState<DashboardApplicationsView>('table');
 
   const stats = useMemo(() => computeDashboardStats(applications), [applications]);
+  const practiceStats = useMemo(() => computePracticeStats(practiceRuns), [practiceRuns]);
   const upcomingEvents = useMemo(() => getUpcomingEvents(applications), [applications]);
   const nextEvent = upcomingEvents[0] ?? null;
 
@@ -155,7 +162,7 @@ export function DashboardPage() {
     );
   }
 
-  if (applications.length === 0 && sessions.length === 0) {
+  if (applications.length === 0 && sessions.length === 0 && practiceRuns.length === 0) {
     return (
       <div className="space-y-6">
         <h1>Добро пожаловать</h1>
@@ -293,6 +300,58 @@ export function DashboardPage() {
               </button>
             );
           })}
+        </div>
+      </Card>
+
+      {/* Виджет «Практика дня»: стрик, XP и быстрый вход в 5-минутную серию */}
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div
+              className={cn(
+                'flex size-11 shrink-0 items-center justify-center rounded-[14px]',
+                practiceStats.completedToday
+                  ? 'bg-success-soft text-success-strong'
+                  : practiceStats.currentStreak > 0
+                    ? 'bg-warning-soft text-warning-strong'
+                    : 'bg-accent-soft text-accent',
+              )}
+            >
+              {practiceStats.completedToday ? (
+                <CheckCircle2 className="size-5.5" strokeWidth={2} aria-hidden />
+              ) : (
+                <Flame className="size-5.5" strokeWidth={2} aria-hidden />
+              )}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[16px] font-semibold text-text">Практика дня</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[12px] font-semibold text-warning-strong tabular">
+                  <Flame className="size-3" strokeWidth={2.2} aria-hidden />
+                  {practiceStats.currentStreak}{' '}
+                  {pluralize(practiceStats.currentStreak, ['день', 'дня', 'дней'])}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent tabular">
+                  <Zap className="size-3" strokeWidth={2.2} aria-hidden />
+                  {practiceStats.totalXp} XP
+                </span>
+              </div>
+              <p className="mt-0.5 text-[13px] text-muted">
+                {practiceStats.completedToday
+                  ? 'Серия дня выполнена — можно закрепить ещё 5 вопросами.'
+                  : '5 коротких вопросов с кодом и мгновенным разбором (~5 мин).'}
+              </p>
+            </div>
+          </div>
+          <Link to="/daily-practice">
+            <Button
+              size="sm"
+              variant={practiceStats.completedToday ? 'secondary' : 'primary'}
+              icon={<Play className="size-3.5 fill-current" aria-hidden />}
+            >
+              {practiceStats.completedToday ? 'Ещё 5 вопросов' : 'Начать серию'}
+            </Button>
+          </Link>
         </div>
       </Card>
 

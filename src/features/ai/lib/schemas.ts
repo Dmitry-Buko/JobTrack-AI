@@ -120,6 +120,33 @@ export const marketSearchResponseSchema = z.object({
 export type MarketVacancy = z.infer<typeof marketVacancySchema>;
 export type MarketSearchResponse = z.infer<typeof marketSearchResponseSchema>;
 
+export const dailyPracticeQuestionSchema = z.object({
+  id: z.string().min(1),
+  topic: z.enum([
+    'javascript',
+    'typescript',
+    'react',
+    'redux_toolkit',
+    'html_css',
+    'browser_apis',
+    'networking',
+  ]),
+  kind: z.enum(['output', 'bug', 'concept']),
+  difficulty: z.enum(['junior', 'junior_plus', 'middle']),
+  prompt: z.string().min(1),
+  code: z.string().optional(),
+  codeLang: z.enum(['js', 'ts', 'tsx', 'css', 'html', 'http']).optional(),
+  options: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1), z.string().min(1)]),
+  correctIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  explanation: z.string().min(1),
+  takeaway: z.string().min(1),
+  source: z.literal('ai'),
+});
+
+export const dailyPracticeResponseSchema = z.object({
+  questions: z.array(dailyPracticeQuestionSchema).min(1),
+});
+
 export type ParseResult<T> =
   | { ok: true; data: T }
   | { ok: false; message: string };

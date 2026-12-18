@@ -4,6 +4,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { aiApi } from '@/features/ai/api/aiApi';
 import { authReducer } from '@/features/auth/authSlice';
 import { applicationsApi } from '@/features/applications/api/applicationsApi';
+import { dailyPracticeApi } from '@/features/daily-practice/api/dailyPracticeApi';
 import { sessionsApi } from '@/features/interview-coach/api/sessionsApi';
 import { testSessionReducer } from '@/features/interview-coach/testSession/testSessionSlice';
 import { notesApi } from '@/features/notes/api/notesApi';
@@ -17,6 +18,7 @@ export const store = configureStore({
     [sessionsApi.reducerPath]: sessionsApi.reducer,
     [aiApi.reducerPath]: aiApi.reducer,
     [notesApi.reducerPath]: notesApi.reducer,
+    [dailyPracticeApi.reducerPath]: dailyPracticeApi.reducer,
     testSession: testSessionReducer,
   },
   middleware: (getDefaultMiddleware) =>
@@ -26,6 +28,7 @@ export const store = configureStore({
       sessionsApi.middleware,
       aiApi.middleware,
       notesApi.middleware,
+      dailyPracticeApi.middleware,
     ),
 });
 

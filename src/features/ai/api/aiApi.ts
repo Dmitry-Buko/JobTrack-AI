@@ -5,6 +5,7 @@ import type { ZodType } from 'zod';
 import { supabase } from '@/lib/supabase';
 import type { JobAnalysisResult } from '@/types/job-analysis';
 import type { MarketSearchResponse } from '../lib/schemas';
+import type { PracticeQuestion, PracticeTrack } from '@/types/daily-practice';
 import type {
   AnswerEvaluation,
   InterviewDifficulty,
@@ -15,6 +16,7 @@ import type {
 import {
   analysisResponseSchema,
   coverLetterResponseSchema,
+  dailyPracticeResponseSchema,
   evaluationResponseSchema,
   hintResponseSchema,
   marketSearchResponseSchema,
@@ -133,6 +135,14 @@ export interface MarketSearchArgs {
   limit?: number;
 }
 
+export interface DailyPracticeGenerationArgs {
+  track: PracticeTrack;
+  difficulty: InterviewDifficulty;
+  count?: number;
+  weakTopics?: string[];
+  skills?: Array<{ name: string; level: number }>;
+}
+
 /**
  * Вызов Edge Function с JWT пользователя (supabase-js добавляет его сам),
  * валидацией ответа по zod-схеме и понятными сообщениями об ошибках.
@@ -243,6 +253,19 @@ export const aiApi = createApi({
           : { error: result.error ?? { message: 'Не удалось выполнить поиск вакансий.' } };
       },
     }),
+
+    generateDailyPractice: builder.mutation<PracticeQuestion[], DailyPracticeGenerationArgs>({
+      queryFn: async (args) => {
+        const result = await invokeFunction(
+          'daily-practice-questions',
+          { ...args },
+          dailyPracticeResponseSchema,
+        );
+        return result.data
+          ? { data: result.data.questions }
+          : { error: result.error ?? { message: 'Не удалось сгенерировать AI-сет.' } };
+      },
+    }),
   }),
 });
 
@@ -255,4 +278,5 @@ export const {
   useCreateRealtimeSessionMutation,
   useGenerateCoverLetterMutation,
   useSearchMarketMutation,
+  useGenerateDailyPracticeMutation,
 } = aiApi;
