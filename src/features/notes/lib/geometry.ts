@@ -1,6 +1,6 @@
 import type { BoardElement, BoardViewport } from '@/types/notes';
 
-export const MIN_ZOOM = 0.25;
+export const MIN_ZOOM = 0.01;
 export const MAX_ZOOM = 3;
 
 export interface Point {
@@ -18,7 +18,19 @@ export interface Bounds {
 }
 
 export function clampZoom(zoom: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(zoom.toFixed(3))));
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(zoom.toFixed(4))));
+}
+
+/** Плавный шаг масштабирования (сохраняет пропорциональную градацию от 300% до 1%). */
+export function stepZoom(currentZoom: number, direction: 1 | -1): number {
+  const factor = direction > 0 ? 1.2 : 1 / 1.2;
+  const next = currentZoom * factor;
+  // На самых малых масштабах гарантируем изменение минимум на 1%
+  const delta = Math.abs(next - currentZoom);
+  if (delta < 0.01) {
+    return clampZoom(currentZoom + direction * 0.01);
+  }
+  return clampZoom(next);
 }
 
 /** Перевод экранных координат события (clientX, clientY) в мировые координаты холста. */

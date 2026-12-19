@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type {
+  BoardBackground,
   BoardContent,
   BoardElement,
   BoardTool,
@@ -22,7 +23,11 @@ import {
   undoHistory,
   type HistoryState,
 } from '../lib/history';
-import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../lib/presets';
+import {
+  DEFAULT_BOARD_BACKGROUND,
+  HIGHLIGHTER_COLORS,
+  PEN_COLORS,
+} from '../lib/presets';
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error';
 
@@ -35,6 +40,9 @@ export function useWhiteboardState(board: NoteBoard) {
     createHistory(board.content.elements),
   );
   const [viewport, setViewportState] = useState<BoardViewport>(() => board.content.viewport);
+  const [background, setBackgroundState] = useState<BoardBackground>(
+    () => board.content.background ?? DEFAULT_BOARD_BACKGROUND,
+  );
   const [tool, setTool] = useState<BoardTool>('select');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -57,6 +65,7 @@ export function useWhiteboardState(board: NoteBoard) {
       boardIdRef.current = board.id;
       setHistory(createHistory(board.content.elements));
       setViewportState(board.content.viewport);
+      setBackgroundState(board.content.background ?? DEFAULT_BOARD_BACKGROUND);
       setSelectedId(null);
       setEditingId(null);
       setSaveStatus('saved');
@@ -89,11 +98,16 @@ export function useWhiteboardState(board: NoteBoard) {
   }, [saveBoardContent]);
 
   const scheduleSave = useCallback(
-    (nextElements: BoardElement[], nextViewport: BoardViewport) => {
+    (
+      nextElements: BoardElement[],
+      nextViewport: BoardViewport,
+      nextBackground?: BoardBackground,
+    ) => {
       latestContentRef.current = {
         version: 1,
         elements: nextElements,
         viewport: nextViewport,
+        background: nextBackground ?? latestContentRef.current.background,
       };
       isDirtyRef.current = true;
       setSaveStatus('dirty');
@@ -165,6 +179,21 @@ export function useWhiteboardState(board: NoteBoard) {
       setViewportState((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         scheduleSave(latestContentRef.current.elements, next);
+        return next;
+      });
+    },
+    [scheduleSave],
+  );
+
+  const setBackground = useCallback(
+    (updater: BoardBackground | ((prev: BoardBackground) => BoardBackground)) => {
+      setBackgroundState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        scheduleSave(
+          latestContentRef.current.elements,
+          latestContentRef.current.viewport,
+          next,
+        );
         return next;
       });
     },
@@ -286,6 +315,7 @@ export function useWhiteboardState(board: NoteBoard) {
   return {
     elements,
     viewport,
+    background,
     tool,
     selectedId,
     selectedElement,
@@ -308,6 +338,7 @@ export function useWhiteboardState(board: NoteBoard) {
     setStickyColor,
     setShapeKind,
     setViewport,
+    setBackground,
     commitElements,
     previewElements,
     snapshotHistory,

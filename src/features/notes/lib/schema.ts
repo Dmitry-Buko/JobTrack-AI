@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import {
   BOARD_ACCENT_COLORS,
+  BOARD_BG_COLORS,
+  BOARD_BG_PATTERNS,
   CODE_LANGUAGES,
   SHAPE_KINDS,
   STICKY_COLORS,
@@ -115,13 +117,19 @@ export const boardElementSchema = z.discriminatedUnion('type', [
 export const boardViewportSchema = z.object({
   x: z.number().finite(),
   y: z.number().finite(),
-  zoom: z.number().min(0.1).max(5),
+  zoom: z.number().min(0.01).max(5),
+});
+
+export const boardBackgroundSchema = z.object({
+  color: z.enum(BOARD_BG_COLORS),
+  pattern: z.enum(BOARD_BG_PATTERNS),
 });
 
 export const boardContentSchema = z.object({
   version: z.literal(1),
   elements: z.array(boardElementSchema),
   viewport: boardViewportSchema,
+  background: boardBackgroundSchema.optional(),
 });
 
 export const boardFormSchema = z.object({

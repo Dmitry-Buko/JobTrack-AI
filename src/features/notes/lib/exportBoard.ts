@@ -1,7 +1,7 @@
-import type { BoardElement } from '@/types/notes';
+import type { BoardBackground, BoardElement } from '@/types/notes';
 
 import { getContentBounds, pointsToSvgPath } from './geometry';
-import { STICKY_COLOR_STYLES } from './presets';
+import { BOARD_BG_STYLES, DEFAULT_BOARD_BACKGROUND, STICKY_COLOR_STYLES } from './presets';
 
 function escapeXml(value: string): string {
   return value
@@ -31,15 +31,24 @@ function renderMultilineText(
 }
 
 /** Генерирует автономный SVG-документ из всех элементов доски. */
-export function buildBoardSvg(elements: BoardElement[], isDark: boolean): string {
+export function buildBoardSvg(
+  elements: BoardElement[],
+  isDark: boolean,
+  background: BoardBackground = DEFAULT_BOARD_BACKGROUND,
+): string {
   const bounds = getContentBounds(elements);
   const pad = 48;
   const minX = bounds ? bounds.minX - pad : 0;
   const minY = bounds ? bounds.minY - pad : 0;
   const width = bounds ? Math.ceil(bounds.width + pad * 2) : 800;
   const height = bounds ? Math.ceil(bounds.height + pad * 2) : 500;
-  const bg = isDark ? '#0f172a' : '#f8fafc';
-  const defaultText = isDark ? '#f8fafc' : '#0f172a';
+  const bgStyle = BOARD_BG_STYLES[background.color] ?? BOARD_BG_STYLES.auto;
+  const bg = isDark ? bgStyle.exportBgDark : bgStyle.exportBgLight;
+  const isDarkSurface =
+    background.color === 'slate' ||
+    background.color === 'midnight' ||
+    (background.color === 'auto' && isDark);
+  const defaultText = isDarkSurface ? '#f8fafc' : '#0f172a';
 
   const sorted = [...elements].sort((a, b) => a.zIndex - b.zIndex);
   const parts: string[] = [];
@@ -114,8 +123,9 @@ export function downloadBoardSvg(
   title: string,
   elements: BoardElement[],
   isDark: boolean,
+  background?: BoardBackground,
 ): void {
-  const svg = buildBoardSvg(elements, isDark);
+  const svg = buildBoardSvg(elements, isDark, background);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const safeName = title

@@ -1,5 +1,8 @@
 import type {
   BoardAccentColor,
+  BoardBackground,
+  BoardBgColor,
+  BoardBgPattern,
   BoardContent,
   CodeLanguage,
   ShapeKind,
@@ -241,6 +244,77 @@ export const SHAPE_KIND_LABELS: Record<ShapeKind, string> = {
   rect: 'Прямоугольник',
   ellipse: 'Овал',
   diamond: 'Ромб',
+};
+
+export const DEFAULT_BOARD_BACKGROUND: BoardBackground = {
+  color: 'auto',
+  pattern: 'dots',
+};
+
+export interface BoardBgStyle {
+  label: string;
+  swatch: string;
+  canvasClass: string;
+  patternColor: string;
+  exportBgLight: string;
+  exportBgDark: string;
+}
+
+export const BOARD_BG_STYLES: Record<BoardBgColor, BoardBgStyle> = {
+  auto: {
+    label: 'По теме',
+    swatch: 'linear-gradient(135deg, #ffffff 50%, #0b101b 50%)',
+    canvasClass: 'bg-surface/75 dark:bg-[#0b101b]/90',
+    patternColor: 'color-mix(in srgb, var(--color-text) 16%, transparent)',
+    exportBgLight: '#f8fafc',
+    exportBgDark: '#0f172a',
+  },
+  white: {
+    label: 'Белый',
+    swatch: '#ffffff',
+    canvasClass: 'bg-[#ffffff]',
+    patternColor: 'rgba(15, 23, 42, 0.16)',
+    exportBgLight: '#ffffff',
+    exportBgDark: '#ffffff',
+  },
+  cream: {
+    label: 'Кремовый',
+    swatch: '#fbf7ee',
+    canvasClass: 'bg-[#fbf7ee]',
+    patternColor: 'rgba(120, 96, 56, 0.2)',
+    exportBgLight: '#fbf7ee',
+    exportBgDark: '#fbf7ee',
+  },
+  mist: {
+    label: 'Светло-серый',
+    swatch: '#eef2f6',
+    canvasClass: 'bg-[#eef2f6]',
+    patternColor: 'rgba(51, 65, 85, 0.18)',
+    exportBgLight: '#eef2f6',
+    exportBgDark: '#eef2f6',
+  },
+  slate: {
+    label: 'Графитовый',
+    swatch: '#1e2430',
+    canvasClass: 'bg-[#1e2430]',
+    patternColor: 'rgba(226, 232, 240, 0.16)',
+    exportBgLight: '#1e2430',
+    exportBgDark: '#1e2430',
+  },
+  midnight: {
+    label: 'Ночной',
+    swatch: '#090e1a',
+    canvasClass: 'bg-[#090e1a]',
+    patternColor: 'rgba(148, 163, 184, 0.18)',
+    exportBgLight: '#090e1a',
+    exportBgDark: '#090e1a',
+  },
+};
+
+export const BOARD_BG_PATTERN_LABELS: Record<BoardBgPattern, string> = {
+  dots: 'Точки',
+  grid: 'Сетка',
+  none: 'Чистый',
 };
 
 export const CODE_LANGUAGE_LABELS: Record<CodeLanguage, string> = {

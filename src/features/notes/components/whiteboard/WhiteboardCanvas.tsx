@@ -9,6 +9,7 @@ import {
 import { cn } from '@/lib/utils';
 import type {
   ArrowElement,
+  BoardBackground,
   BoardElement,
   BoardTool,
   BoardViewport,
@@ -30,6 +31,7 @@ import {
   simplifyPoints,
   zoomAtPoint,
 } from '../../lib/geometry';
+import { BOARD_BG_STYLES } from '../../lib/presets';
 import {
   WhiteboardItem,
   type HtmlBoardElement,
@@ -40,6 +42,7 @@ interface WhiteboardCanvasProps {
   containerRef: RefObject<HTMLDivElement | null>;
   elements: BoardElement[];
   viewport: BoardViewport;
+  background: BoardBackground;
   tool: BoardTool;
   selectedId: string | null;
   editingId: string | null;
@@ -101,6 +104,7 @@ export function WhiteboardCanvas({
   containerRef,
   elements,
   viewport,
+  background,
   tool,
   selectedId,
   editingId,
@@ -575,7 +579,33 @@ export function WhiteboardCanvas({
     ? elements.find((el) => el.id === selectedId) ?? null
     : null;
 
-  const gridSize = 24 * viewport.zoom;
+  const bgStyle = BOARD_BG_STYLES[background.color] ?? BOARD_BG_STYLES.auto;
+
+  // При очень малом масштабе (1%–25%) удваиваем шаг сетки, чтобы узор не сливался в кашу.
+  let gridSize = 24 * viewport.zoom;
+  while (gridSize < 14) {
+    gridSize *= 2;
+  }
+
+  const patternImage =
+    background.pattern === 'dots'
+      ? `radial-gradient(circle, ${bgStyle.patternColor} 1.25px, transparent 1.25px)`
+      : background.pattern === 'grid'
+        ? `linear-gradient(to right, ${bgStyle.patternColor} 1px, transparent 1px), linear-gradient(to bottom, ${bgStyle.patternColor} 1px, transparent 1px)`
+        : undefined;
+
+  // Локально переопределяем --color-text на контрастный, если пользователь выбрал светлый/тёмный фон доски вручную.
+  const canvasThemeStyle: Record<string, string | undefined> = {
+    backgroundImage: patternImage,
+    backgroundSize: patternImage ? `${gridSize}px ${gridSize}px` : undefined,
+    backgroundPosition: patternImage ? `${viewport.x}px ${viewport.y}px` : undefined,
+  };
+  if (background.color === 'white' || background.color === 'cream' || background.color === 'mist') {
+    canvasThemeStyle['--color-text'] = '#0f172a';
+  } else if (background.color === 'slate' || background.color === 'midnight') {
+    canvasThemeStyle['--color-text'] = '#f8fafc';
+  }
+
   const cursorClass = effectivePan
     ? isPanning
       ? 'cursor-grabbing'
@@ -594,16 +624,11 @@ export function WhiteboardCanvas({
       onPointerUp={handleCanvasPointerUp}
       onPointerCancel={handleCanvasPointerUp}
       className={cn(
-        'relative h-full w-full overflow-hidden touch-none select-none',
-        'bg-surface/70 dark:bg-[#0b101b]/90',
+        'relative h-full w-full overflow-hidden touch-none select-none transition-colors duration-200',
+        bgStyle.canvasClass,
         cursorClass,
       )}
-      style={{
-        backgroundImage:
-          'radial-gradient(circle, color-mix(in srgb, var(--color-text) 16%, transparent) 1.25px, transparent 1.25px)',
-        backgroundSize: `${gridSize}px ${gridSize}px`,
-        backgroundPosition: `${viewport.x}px ${viewport.y}px`,
-      }}
+      style={canvasThemeStyle}
     >
       {/* Мировой слой с единой трансформацией для SVG и HTML */}
       <div

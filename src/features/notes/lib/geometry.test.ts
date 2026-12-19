@@ -10,6 +10,7 @@ import {
   pointsToSvgPath,
   screenToWorld,
   simplifyPoints,
+  stepZoom,
   worldToScreen,
   zoomAtPoint,
 } from './geometry';
@@ -40,10 +41,18 @@ describe('notes/geometry', () => {
     expect(after.y).toBeCloseTo(before.y, 5);
   });
 
-  it('clamps zoom to [0.25, 3]', () => {
-    expect(clampZoom(0.05)).toBe(0.25);
+  it('clamps zoom to [0.01, 3] and steps smoothly down to 1%', () => {
+    expect(clampZoom(0.001)).toBe(0.01);
+    expect(clampZoom(0.05)).toBe(0.05);
     expect(clampZoom(10)).toBe(3);
     expect(clampZoom(1.5)).toBe(1.5);
+
+    let z = 0.25;
+    for (let i = 0; i < 30; i += 1) {
+      z = stepZoom(z, -1);
+    }
+    expect(z).toBe(0.01);
+    expect(stepZoom(0.01, 1)).toBe(0.02);
   });
 
   it('simplifies dense freehand strokes while keeping endpoints', () => {

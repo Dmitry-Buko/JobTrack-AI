@@ -36,6 +36,24 @@ export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 export const SHAPE_KINDS = ['rect', 'rounded', 'ellipse', 'diamond'] as const;
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
+export const BOARD_BG_COLORS = [
+  'auto',
+  'white',
+  'cream',
+  'mist',
+  'slate',
+  'midnight',
+] as const;
+export type BoardBgColor = (typeof BOARD_BG_COLORS)[number];
+
+export const BOARD_BG_PATTERNS = ['dots', 'grid', 'none'] as const;
+export type BoardBgPattern = (typeof BOARD_BG_PATTERNS)[number];
+
+export interface BoardBackground {
+  color: BoardBgColor;
+  pattern: BoardBgPattern;
+}
+
 export type BoardTool =
   | 'select'
   | 'hand'
@@ -148,6 +166,7 @@ export interface BoardContent {
   version: 1;
   elements: BoardElement[];
   viewport: BoardViewport;
+  background?: BoardBackground;
 }
 
 export interface NoteBoard {

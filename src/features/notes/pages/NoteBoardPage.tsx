@@ -8,6 +8,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Palette,
   Plus,
   Redo2,
   Scan,
@@ -24,19 +25,33 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
-import type { BoardTool, NoteBoard } from '@/types/notes';
+import {
+  BOARD_BG_COLORS,
+  BOARD_BG_PATTERNS,
+  type BoardTool,
+  type NoteBoard,
+} from '@/types/notes';
 
 import { useGetBoardQuery, useUpdateBoardMetaMutation } from '../api/notesApi';
 import { WhiteboardCanvas } from '../components/whiteboard/WhiteboardCanvas';
 import { WhiteboardToolbar } from '../components/whiteboard/WhiteboardToolbar';
 import { useWhiteboardState, type SaveStatus } from '../hooks/useWhiteboardState';
 import { downloadBoardSvg } from '../lib/exportBoard';
-import { clampZoom, computeFitViewport, screenToWorld, zoomAtPoint } from '../lib/geometry';
+import {
+  computeFitViewport,
+  screenToWorld,
+  stepZoom,
+  zoomAtPoint,
+} from '../lib/geometry';
 import {
   fileToImageElement,
   importMsWhiteboardFile,
 } from '../lib/msWhiteboardImport';
-import { BOARD_ACCENT_STYLES } from '../lib/presets';
+import {
+  BOARD_ACCENT_STYLES,
+  BOARD_BG_PATTERN_LABELS,
+  BOARD_BG_STYLES,
+} from '../lib/presets';
 
 const SHORTCUT_TO_TOOL: Record<string, BoardTool> = {
   v: 'select',
@@ -98,6 +113,7 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
   const [spacePressed, setSpacePressed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [bgMenuOpen, setBgMenuOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [titleDraft, setTitleDraft] = useState(board.title);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -218,12 +234,12 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
   };
 
   const handleZoomStep = useCallback(
-    (delta: number) => {
+    (direction: 1 | -1) => {
       const rect = canvasRef.current?.getBoundingClientRect();
       const cx = (rect?.width ?? 800) / 2;
       const cy = (rect?.height ?? 600) / 2;
       state.setViewport((prev) =>
-        zoomAtPoint(prev, clampZoom(prev.zoom + delta), cx, cy),
+        zoomAtPoint(prev, stepZoom(prev.zoom, direction), cx, cy),
       );
     },
     [state],
@@ -300,6 +316,7 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
       if (event.key === 'Escape') {
         state.setSelectedId(null);
         state.setEditingId(null);
+        setBgMenuOpen(false);
         if (isFullscreen) setIsFullscreen(false);
         return;
       }
@@ -388,6 +405,7 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
           />
         </div>
 
+        <div className="relative flex items-center gap-1">
         <div className="glass-shell pointer-events-auto flex items-center gap-1 rounded-full px-2 py-1.5">
           <input
             ref={fileInputRef}
@@ -417,8 +435,29 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
 
           <button
             type="button"
+            onClick={() => setBgMenuOpen((prev) => !prev)}
+            title="Фон доски"
+            aria-label="Настроить фон доски"
+            aria-expanded={bgMenuOpen}
+            className={cn(
+              'flex size-8 items-center justify-center rounded-full transition',
+              bgMenuOpen
+                ? 'bg-accent text-accent-contrast'
+                : 'text-text hover:bg-black/[0.06] dark:hover:bg-white/[0.08]',
+            )}
+          >
+            <Palette className="size-4" aria-hidden />
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
-              downloadBoardSvg(board.title, state.elements, theme === 'dark');
+              downloadBoardSvg(
+                board.title,
+                state.elements,
+                theme === 'dark',
+                state.background,
+              );
               toast.success('Доска экспортирована в SVG');
             }}
             title="Экспорт в SVG"
@@ -453,6 +492,68 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
             )}
           </button>
         </div>
+
+        {bgMenuOpen && (
+          <div className="glass-shell pointer-events-auto absolute right-0 top-12 z-40 w-60 space-y-3 rounded-2xl p-3.5 animate-pop-in">
+            <div className="space-y-1.5">
+              <span className="block text-[12px] font-semibold text-muted">
+                Цвет фона
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {BOARD_BG_COLORS.map((color) => {
+                  const style = BOARD_BG_STYLES[color];
+                  const active = state.background.color === color;
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      title={style.label}
+                      aria-label={`Фон: ${style.label}`}
+                      aria-pressed={active}
+                      onClick={() =>
+                        state.setBackground((prev) => ({ ...prev, color }))
+                      }
+                      style={{ background: style.swatch }}
+                      className={cn(
+                        'size-7 rounded-full border border-separator/80 transition hover:scale-105',
+                        active && 'ring-2 ring-accent ring-offset-2 ring-offset-surface',
+                      )}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[12px] font-semibold text-muted">
+                Разметка
+              </span>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-muted/80 p-1">
+                {BOARD_BG_PATTERNS.map((pattern) => {
+                  const active = state.background.pattern === pattern;
+                  return (
+                    <button
+                      key={pattern}
+                      type="button"
+                      onClick={() =>
+                        state.setBackground((prev) => ({ ...prev, pattern }))
+                      }
+                      className={cn(
+                        'rounded-lg px-2 py-1 text-[12px] font-medium transition',
+                        active
+                          ? 'bg-surface text-text shadow-sm'
+                          : 'text-muted hover:text-text',
+                      )}
+                    >
+                      {BOARD_BG_PATTERN_LABELS[pattern]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+        </div>
       </div>
 
       {/* Подсказка на пустой доске */}
@@ -477,6 +578,7 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
         containerRef={canvasRef}
         elements={state.elements}
         viewport={state.viewport}
+        background={state.background}
         tool={state.tool}
         selectedId={state.selectedId}
         editingId={state.editingId}
@@ -525,7 +627,7 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
       <div className="glass-shell pointer-events-auto absolute bottom-20 right-3 z-20 flex items-center gap-1 rounded-full px-1.5 py-1 sm:bottom-4">
         <button
           type="button"
-          onClick={() => handleZoomStep(-0.15)}
+          onClick={() => handleZoomStep(-1)}
           title="Уменьшить"
           aria-label="Уменьшить масштаб"
           className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
@@ -538,11 +640,11 @@ function NoteBoardWorkspace({ board }: { board: NoteBoard }) {
           title="Сбросить масштаб до 100%"
           className="tabular min-w-[46px] rounded-full px-1.5 py-1 text-center text-[12px] font-semibold text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
         >
-          {Math.round(state.viewport.zoom * 100)}%
+          {Math.max(1, Math.round(state.viewport.zoom * 100))}%
         </button>
         <button
           type="button"
-          onClick={() => handleZoomStep(0.15)}
+          onClick={() => handleZoomStep(1)}
           title="Увеличить"
           aria-label="Увеличить масштаб"
           className="flex size-8 items-center justify-center rounded-full text-text transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
